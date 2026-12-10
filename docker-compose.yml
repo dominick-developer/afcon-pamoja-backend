@@ -1,0 +1,52 @@
+﻿version: "3.9"
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: afcon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: afcon_admin
+      POSTGRES_PASSWORD: afcon_dev_password_change_me
+      POSTGRES_DB: afcon_pamoja_dev
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-scripts:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U afcon_admin -d afcon_pamoja_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - afcon-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: afcon-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - afcon-network
+
+volumes:
+  postgres_data:
+    name: afcon_postgres_data
+  redis_data:
+    name: afcon_redis_data
+
+networks:
+  afcon-network:
+    name: afcon-network
+    driver: bridge

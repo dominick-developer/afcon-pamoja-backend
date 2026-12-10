@@ -1,0 +1,81 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
+import configuration from './config/configuration';
+import { validateEnv } from './config/validation';
+import { PrismaModule } from './database';
+
+// Core
+import { HealthModule } from './health/health.module';
+import { AuthenticationModule } from './authentication/authentication.module';
+import { CountriesModule } from './countries/countries.module';
+
+// Sprint 3
+import { FootballModule } from './football/football.module';
+
+// Sprint 4
+import { TourismModule } from './tourism/tourism.module';
+import { BusinessesModule } from './businesses/businesses.module';
+
+// Sprint 5
+import { MarketplaceModule } from './marketplace/marketplace.module';
+
+// Sprint 6
+import { PaymentsModule } from './payments/payments.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+
+// Sprint 7
+import { AccommodationModule } from './accommodation/accommodation.module';
+import { BookingsModule } from './bookings/bookings.module';
+import { TransportModule } from './transport/transport.module';
+
+// Sprint 8
+import { CommunityModule } from './community/community.module';
+import { EventsModule } from './events/events.module';
+import { ModerationModule } from './moderation/moderation.module';
+
+// Sprint 9
+import { AdminModule } from './admin/admin.module';
+import { AuditModule } from './audit/audit.module';
+
+// Guards
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validate: validateEnv,
+      envFilePath: ['.env'],
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
+    PrismaModule,
+    AuditModule,
+    HealthModule,
+    AuthenticationModule,
+    CountriesModule,
+    FootballModule,
+    TourismModule,
+    BusinessesModule,
+    MarketplaceModule,
+    PaymentsModule,
+    SubscriptionsModule,
+    AccommodationModule,
+    BookingsModule,
+    TransportModule,
+    CommunityModule,
+    EventsModule,
+    ModerationModule,
+    AdminModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
+})
+export class AppModule {}
