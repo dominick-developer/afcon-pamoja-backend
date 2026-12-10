@@ -1,5 +1,8 @@
 import {
-  BadRequestException, ConflictException, Injectable, UnauthorizedException, Logger,
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -10,8 +13,6 @@ import { LoginDto } from './dto/login.dto';
 
 @Injectable()
 export class AuthenticationService {
-  private readonly logger = new Logger(AuthenticationService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -24,18 +25,22 @@ export class AuthenticationService {
     }
 
     const existing = await this.prisma.user.findFirst({
-      where: { OR: [{ email: dto.email ?? undefined }, { phone: dto.phone ?? undefined }] },
+      where: {
+        OR: [
+          dto.email ? { email: dto.email } : undefined,
+          dto.phone ? { phone: dto.phone } : undefined,
+        ].filter(Boolean) as any,
+      },
     });
     if (existing) throw new ConflictException('Account already exists');
 
-    const country = await this.prisma.country.findUnique({ where: { isoCode: dto.countryCode } });
+    const country = await this.prisma.country.findUnique({
+      where: { isoCode: dto.countryCode },
+    });
     if (!country) throw new BadRequestException('Invalid country code');
 
     const passwordHash = await argon2.hash(dto.password, {
       type: argon2.argon2id,
-      memoryCost: this.config.get<number>('argon2.memoryCost')!,
-      timeCost: this.config.get<number>('argon2.timeCost')!,
-      parallelism: this.config.get<number>('argon2.parallelism')!,
     });
 
     const user = await this.prisma.user.create({
@@ -45,22 +50,19 @@ export class AuthenticationService {
         passwordHash,
         status: 'ACTIVE',
         profile: {
-          create: { fullName: dto.fullName, countryId: country.id, language: country.defaultLocale },
+          create: {
+            fullName: dto.fullName,
+            countryId: country.id,
+            language: country.defaultLocale,
+          },
         },
         preferences: { create: {} },
         userRoles: {
-          connectOrCreate: {
-            where: {
-              userId_roleId_businessId: {
-                userId: '', roleId: '', businessId: null as any,
-              },
-            },
-            create: {
-              role: {
-                connectOrCreate: {
-                  where: { name: 'fan' },
-                  create: { name: 'fan', isSystem: true },
-                },
+          create: {
+            role: {
+              connectOrCreate: {
+                where: { name: 'fan' },
+                create: { name: 'fan', isSystem: true },
               },
             },
           },
@@ -82,14 +84,19 @@ export class AuthenticationService {
       },
       include: { profile: true, userRoles: { include: { role: true } } },
     });
-    if (!user || !user.passwordHash) throw new UnauthorizedException('Invalid credentials');
-    if (user.status !== 'ACTIVE') throw new UnauthorizedException('Account not active');
+    if (!user || !user.passwordHash) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new UnauthorizedException('Account not active');
+    }
 
     const ok = await argon2.verify(user.passwordHash, dto.password);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
     await this.prisma.user.update({
-      where: { id: user.id }, data: { lastLoginAt: new Date() },
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
     });
 
     return this.buildAuthResponse(user);
@@ -127,7 +134,12 @@ export class AuthenticationService {
     return {
       accessToken,
       refreshToken,
-      user: { id: user.id, email: user.email, phone: user.phone, roles },
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        roles,
+      },
     };
   }
 }
