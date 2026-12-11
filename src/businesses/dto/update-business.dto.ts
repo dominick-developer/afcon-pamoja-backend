@@ -36,6 +36,15 @@ export class UpdateBusinessDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(30)
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  email?: string;
+  @IsOptional()
+  @IsString()
   @MaxLength(2000)
   description?: string;
 

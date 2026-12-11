@@ -9,7 +9,6 @@ import { DocumentsService } from './documents.service';
 
 @Module({
   controllers: [BusinessesController, DocumentsController],
-  providers: [BusinessesService, DocumentsService],
 })
 export class BusinessesModule {}
 @Injectable()
@@ -68,17 +67,16 @@ async updateBusiness(
             ? { description: dto.description }
             : {}),
           ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
-          ...(dto.coverUrl !== undefined ? { coverUrl: dto.coverUrl } : {}),
-          ...(dto.providerDetails !== undefined
-            ? { providerDetails: dto.providerDetails }
-            : {}),
+         ...(dto.providerDetails !== undefined
+  ? { providerDetails: dto.providerDetails as any }
+  : {}),
         },
         create: {
           businessId,
           description: dto.description ?? null,
           logoUrl: dto.logoUrl ?? null,
           coverUrl: dto.coverUrl ?? null,
-          providerDetails: dto.providerDetails ?? {},
+          providerDetails: (dto.providerDetails ?? {}) as any,
         },
       });
     }

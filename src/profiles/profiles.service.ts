@@ -79,7 +79,7 @@ export class ProfilesService {
           update: { notificationSettings: dto.notificationSettings as any, },
           create: {
             userId,
-            notificationSettings: dto.notificationSettings as any,,
+            notificationSettings: dto.notificationSettings as any,
           },
         });
       }

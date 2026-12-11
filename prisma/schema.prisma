@@ -926,9 +926,9 @@ model Business {
   name               String         @db.VarChar(200)
   registrationNumber String?        @unique @map("registration_number") @db.VarChar(100)
   status             BusinessStatus @default(PENDING)
+  providerType       ProviderType?  @map("provider_type")   // ← ONGEZA HII
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-
   owner                User                   @relation(fields: [ownerId], references: [id])
   country              Country                @relation(fields: [countryId], references: [id])
   profile              BusinessProfile?
