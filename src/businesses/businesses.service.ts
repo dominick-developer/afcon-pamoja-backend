@@ -1,11 +1,191 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { RegisterBusinessDto } from './dto/register-business.dto';
+import { UpdateBusinessDto } from './dto/update-business.dto';
+import { Module } from '@nestjs/common';
+import { BusinessesController } from './businesses.controller';
+import { DocumentsController } from './documents.controller';
+import { DocumentsService } from './documents.service';
 
+@Module({
+  controllers: [BusinessesController, DocumentsController],
+  providers: [BusinessesService, DocumentsService],
+})
+export class BusinessesModule {}
 @Injectable()
 export class BusinessesService {
   constructor(private readonly prisma: PrismaService) {}
+async updateBusiness(
+  userId: string,
+  businessId: string,
+  dto: UpdateBusinessDto,
+) {
+  const biz = await this.prisma.business.findUnique({
+    where: { id: businessId },
+    include: { verifications: true },
+  });
+  if (!biz) throw new NotFoundException('Business not found');
+  if (biz.ownerId !== userId) throw new ForbiddenException('Not your business');
+  if (biz.verifications.length > 0) {
+    throw new ForbiddenException(
+      'Cannot edit business after verification submitted',
+    );
+  }
 
+  await this.prisma.$transaction(async (tx) => {
+    // Core fields
+    if (
+      dto.name ||
+      dto.registrationNumber !== undefined ||
+      dto.providerType !== undefined
+    ) {
+      await tx.business.update({
+        where: { id: businessId },
+        data: {
+          ...(dto.name ? { name: dto.name } : {}),
+          ...(dto.registrationNumber !== undefined
+            ? { registrationNumber: dto.registrationNumber || null }
+            : {}),
+          ...(dto.providerType !== undefined
+            ? { providerType: dto.providerType }
+            : {}),
+        },
+      });
+    }
+    // Profile fields
+    if (
+      dto.description !== undefined ||
+      dto.phone !== undefined ||
+      dto.email !== undefined ||
+      dto.logoUrl !== undefined ||
+      dto.coverUrl !== undefined ||
+      dto.providerDetails !== undefined
+    ) {
+      await tx.businessProfile.upsert({
+        where: { businessId },
+        update: {
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
+          ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
+          ...(dto.coverUrl !== undefined ? { coverUrl: dto.coverUrl } : {}),
+          ...(dto.providerDetails !== undefined
+            ? { providerDetails: dto.providerDetails }
+            : {}),
+        },
+        create: {
+          businessId,
+          description: dto.description ?? null,
+          logoUrl: dto.logoUrl ?? null,
+          coverUrl: dto.coverUrl ?? null,
+          providerDetails: dto.providerDetails ?? {},
+        },
+      });
+    }
+    // Contact fields
+    if (dto.contact) {
+      await tx.businessProfile.upsert({
+        where: { businessId },
+        update: {
+          phone: dto.contact.phone ?? null,
+          email: dto.contact.email ?? null,
+          website: dto.contact.website ?? null,
+        },
+        create: {
+          businessId,
+          phone: dto.contact.phone ?? null,
+          email: dto.contact.email ?? null,
+          website: dto.contact.website ?? null,
+        },
+      });
+    }
+
+    // Categories
+    if (dto.categoryIds) {
+      const categories = await tx.businessCategory.findMany({
+        where: { id: { in: dto.categoryIds } },
+        select: { id: true },
+      });
+      const valid = new Set(categories.map((c) => c.id));
+      const invalid = dto.categoryIds.filter((id: string) => !valid.has(id));
+      if (invalid.length) {
+        throw new BadRequestException(
+          `Invalid category ids: ${invalid.join(', ')}`,
+        );
+      }
+      await tx.businessCategoryLink.deleteMany({
+        where: { businessId },
+      });
+      if (dto.categoryIds.length) {
+        await tx.businessCategoryLink.createMany({
+          data: dto.categoryIds.map((categoryId: string) => ({
+            businessId,
+            categoryId,
+          })),
+        });
+      }
+    }
+
+    // Location
+    if (dto.location) {
+      await tx.businessLocation.deleteMany({ where: { businessId } });
+      const loc = await tx.location.create({
+        data: {
+          countryId: dto.location.countryId,
+          cityId: dto.location.cityId ?? null,
+          name: `${dto.name ?? biz.name} - Main`,
+          address: dto.location.address,
+          latitude: dto.location.latitude ?? null,
+          longitude: dto.location.longitude ?? null,
+        },
+      });
+      await tx.businessLocation.create({
+        data: {
+          businessId,
+          locationId: loc.id,
+          address: dto.location.address,
+          isPrimary: true,
+        },
+      });
+    }
+
+    // Opening hours
+    if (dto.hours) {
+      await tx.businessHour.deleteMany({ where: { businessId } });
+      if (dto.hours.length) {
+        await tx.businessHour.createMany({
+          data: dto.hours.map((h: { dayOfWeek: number; openingTime: string; closingTime: string }) => ({
+            businessId,
+            dayOfWeek: h.dayOfWeek,
+            openingTime: h.openingTime,
+            closingTime: h.closingTime,
+          })),
+        });
+      }
+    }
+  });
+
+  return this.getMine(userId);
+}
+
+async submitForReview(userId: string, businessId: string) {
+  const biz = await this.prisma.business.findUnique({
+    where: { id: businessId },
+    include: { verifications: true },
+  });
+  if (!biz) throw new NotFoundException('Business not found');
+  if (biz.ownerId !== userId) throw new ForbiddenException('Not your business');
+
+  if (biz.verifications.length === 0) {
+    throw new BadRequestException(
+      'At least one verification document is required before submitting',
+    );
+  }
+
+  // Business is already PENDING by default. No status change needed.
+  // Verification records (pending) signal that the business is in review.
+  return { success: true, submittedAt: new Date() };
+}
   listCategories() {
     return this.prisma.businessCategory.findMany({
       where: { parentId: null },
@@ -63,6 +243,7 @@ export class BusinessesService {
         name: dto.name,
         registrationNumber: dto.registrationNumber,
         status: 'PENDING',
+        providerType: dto.providerType ?? null,
         profile: {
           create: { description: dto.description, phone: dto.phone, email: dto.email },
         },

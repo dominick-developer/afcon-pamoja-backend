@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-
+import { ProfilesModule } from './profiles/profiles.module';
 import configuration from './config/configuration';
 import { validateEnv } from './config/validation';
 import { PrismaModule } from './database';
-
+import { LocationsModule } from './locations/locations.module';
 // Core
 import { HealthModule } from './health/health.module';
 import { AuthenticationModule } from './authentication/authentication.module';
@@ -57,7 +57,9 @@ import { RolesGuard } from './common/guards/roles.guard';
     AuditModule,
     HealthModule,
     AuthenticationModule,
+    ProfilesModule,
     CountriesModule,
+    LocationsModule,
     FootballModule,
     TourismModule,
     BusinessesModule,

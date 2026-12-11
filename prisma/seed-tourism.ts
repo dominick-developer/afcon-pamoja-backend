@@ -1,146 +1,121 @@
-// Sprint 4 — Tourism + Business Seed (demo only)
 import { PrismaClient } from '@prisma/client';
+
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('🏝️  Seeding tourism + business...');
+const CATEGORIES = ['Safari', 'Beach', 'Mountain', 'Cultural', 'City'];
 
-  // 1. Destination categories (Section 10: Safari, beaches, culture, nature)
-  const destCats = [
-    { name: 'Safari',  sortOrder: 1 },
-    { name: 'Beaches', sortOrder: 2 },
-    { name: 'Culture', sortOrder: 3 },
-    { name: 'Nature',  sortOrder: 4 },
-    { name: 'Mountains', sortOrder: 5 },
-  ];
-  for (const c of destCats) {
-    await prisma.destinationCategory.upsert({ where: { name: c.name }, update: {}, create: c });
+const DESTINATIONS = [
+  // Tanzania
+  { name: 'Serengeti National Park', countryIso: 'TZ', city: 'Arusha', cat: 'Safari', desc: 'World-famous wildlife migration' },
+  { name: 'Ngorongoro Crater', countryIso: 'TZ', city: 'Arusha', cat: 'Safari', desc: 'UNESCO World Heritage crater' },
+  { name: 'Mount Kilimanjaro', countryIso: 'TZ', city: 'Moshi', cat: 'Mountain', desc: "Africa's highest peak" },
+  { name: 'Zanzibar Stone Town', countryIso: 'TZ', city: 'Zanzibar City', cat: 'Cultural', desc: 'Historic Swahili trading town' },
+  { name: 'Nungwi Beach', countryIso: 'TZ', city: 'Nungwi', cat: 'Beach', desc: 'Pristine white sand beach' },
+  { name: 'Dar es Salaam City', countryIso: 'TZ', city: 'Dar es Salaam', cat: 'City', desc: 'Vibrant coastal commercial hub' },
+  { name: 'Lake Manyara', countryIso: 'TZ', city: 'Arusha', cat: 'Safari', desc: 'Famous for tree-climbing lions' },
+  { name: 'Tarangire National Park', countryIso: 'TZ', city: 'Arusha', cat: 'Safari', desc: 'Elephant herds and baobabs' },
+  { name: 'Mafia Island', countryIso: 'TZ', city: 'Zanzibar City', cat: 'Beach', desc: 'Diving and whale sharks' },
+  { name: 'Ruaha National Park', countryIso: 'TZ', city: 'Dodoma', cat: 'Safari', desc: 'Untouched wilderness' },
+  // Kenya
+  { name: 'Maasai Mara', countryIso: 'KE', city: 'Nairobi', cat: 'Safari', desc: 'Great migration spectacle' },
+  { name: 'Diani Beach', countryIso: 'KE', city: 'Diani', cat: 'Beach', desc: 'Award-winning white beach' },
+  { name: 'Mount Kenya', countryIso: 'KE', city: 'Nairobi', cat: 'Mountain', desc: 'Snow-capped volcanic peak' },
+  { name: 'Amboseli National Park', countryIso: 'KE', city: 'Nairobi', cat: 'Safari', desc: 'Elephants with Kilimanjaro views' },
+  { name: 'Nairobi National Park', countryIso: 'KE', city: 'Nairobi', cat: 'Safari', desc: 'Wildlife near the city' },
+  { name: 'Lamu Old Town', countryIso: 'KE', city: 'Mombasa', cat: 'Cultural', desc: 'UNESCO Swahili island town' },
+  { name: 'Tsavo East', countryIso: 'KE', city: 'Mombasa', cat: 'Safari', desc: 'Vast savannah wilderness' },
+  { name: 'Lake Nakuru', countryIso: 'KE', city: 'Nairobi', cat: 'Safari', desc: 'Flamingo-filled rift lake' },
+  { name: 'Hell\'s Gate', countryIso: 'KE', city: 'Nairobi', cat: 'Mountain', desc: 'Dramatic volcanic gorge' },
+  { name: 'Mombasa Old Town', countryIso: 'KE', city: 'Mombasa', cat: 'Cultural', desc: 'Historic coastal Swahili city' },
+  // Uganda
+  { name: 'Bwindi Impenetrable Forest', countryIso: 'UG', city: 'Kampala', cat: 'Safari', desc: 'Mountain gorilla trekking' },
+  { name: 'Murchison Falls', countryIso: 'UG', city: 'Jinja', cat: 'Safari', desc: 'Powerful Nile waterfall' },
+  { name: 'Queen Elizabeth NP', countryIso: 'UG', city: 'Kampala', cat: 'Safari', desc: 'Tree-climbing lions, crater lakes' },
+  { name: 'Lake Bunyonyi', countryIso: 'UG', city: 'Kampala', cat: 'Beach', desc: 'Bilharzia-free lake with islands' },
+  { name: 'Kampala City', countryIso: 'UG', city: 'Kampala', cat: 'City', desc: 'Buzzing East African capital' },
+  { name: 'Jinja Source of the Nile', countryIso: 'UG', city: 'Jinja', cat: 'Cultural', desc: 'Where the Nile begins' },
+  { name: 'Rwenzori Mountains', countryIso: 'UG', city: 'Kampala', cat: 'Mountain', desc: 'Mountains of the Moon' },
+  { name: 'Kibale Forest', countryIso: 'UG', city: 'Kampala', cat: 'Safari', desc: 'Chimpanzee tracking' },
+  { name: 'Ssese Islands', countryIso: 'UG', city: 'Entebbe', cat: 'Beach', desc: 'Island paradise on Lake Victoria' },
+  { name: 'Mgahinga Gorilla NP', countryIso: 'UG', city: 'Kampala', cat: 'Safari', desc: 'Gorilla and golden monkey trekking' },
+];
+
+const ACTIVITIES: Record<string, string[]> = {
+  Safari: ['Game Drive', 'Walking Safari', 'Bird Watching', 'Photography Safari'],
+  Beach: ['Snorkeling', 'Dhow Cruise', 'Sunset Walk', 'Diving'],
+  Mountain: ['Hiking', 'Summit Trek', 'Mountain Biking', 'Rock Climbing'],
+  Cultural: ['Museum Tour', 'Village Visit', 'Cooking Class', 'Music Performance'],
+  City: ['City Walk', 'Market Tour', 'Street Food Tour', 'Art Gallery'],
+};
+
+export async function seedTourism() {
+  console.log('🏝️  Seeding tourism (categories, destinations, activities)...');
+
+  const countries = await prisma.country.findMany();
+  const countryMap = new Map(countries.map((c) => [c.isoCode, c.id]));
+
+  // 1. Categories
+  const catMap = new Map<string, string>();
+  for (const name of CATEGORIES) {
+    const existing = await prisma.destinationCategory.findUnique({ where: { name } });
+    const record =
+      existing ??
+      (await prisma.destinationCategory.create({
+        data: { name, sortOrder: CATEGORIES.indexOf(name) },
+      }));
+    catMap.set(name, record.id);
   }
+  console.log(`  ✅ ${catMap.size} categories`);
 
-  // 2. Business categories (Section 11: Hotels, food, transport, retail)
-  const bizCats = [
-    { name: 'Hotels & Accommodation', sortOrder: 1 },
-    { name: 'Restaurants & Food',     sortOrder: 2 },
-    { name: 'Transport',              sortOrder: 3 },
-    { name: 'Retail & Shopping',      sortOrder: 4 },
-    { name: 'Tour Operators',         sortOrder: 5 },
-    { name: 'Entertainment',          sortOrder: 6 },
-  ];
-  for (const c of bizCats) {
-    await prisma.businessCategory.upsert({
-      where: { name_parentId: { name: c.name, parentId: null as any } },
-      update: {}, create: c,
-    }).catch(async () => {
-      const existing = await prisma.businessCategory.findFirst({ where: { name: c.name, parentId: null } });
-      if (!existing) await prisma.businessCategory.create({ data: c });
+  // 2. Destinations
+  let destCount = 0;
+  for (const d of DESTINATIONS) {
+    const countryId = countryMap.get(d.countryIso);
+    if (!countryId) continue;
+    const city = await prisma.city.findFirst({
+      where: { countryId, name: d.city },
     });
-  }
+    if (!city) continue;
+    const location = await prisma.location.findFirst({
+      where: { countryId, name: d.city },
+    });
+    if (!location) continue;
 
-  // 3. Destinations — real locations (public info, no fabrication)
-  const tz = await prisma.country.findUnique({ where: { isoCode: 'TZ' } });
-  const ke = await prisma.country.findUnique({ where: { isoCode: 'KE' } });
-  const ug = await prisma.country.findUnique({ where: { isoCode: 'UG' } });
-
-  const destData = [
-    // Tanzania
-    { country: tz, name: 'Serengeti National Park', cat: 'Safari',  lat: -2.3333, lng: 34.8333,
-      desc: 'World-famous national park known for the Great Migration.' },
-    { country: tz, name: 'Mount Kilimanjaro', cat: 'Mountains', lat: -3.0674, lng: 37.3556,
-      desc: "Africa's highest peak, standing at 5,895m." },
-    { country: tz, name: 'Zanzibar Stone Town', cat: 'Culture', lat: -6.1622, lng: 39.1920,
-      desc: 'UNESCO World Heritage site with rich Swahili-Arab heritage.' },
-    { country: tz, name: 'Nungwi Beach', cat: 'Beaches', lat: -5.7267, lng: 39.2986,
-      desc: 'Popular white-sand beach on the northern tip of Zanzibar.' },
-    // Kenya
-    { country: ke, name: 'Maasai Mara National Reserve', cat: 'Safari', lat: -1.5000, lng: 35.1500,
-      desc: 'Home of the Great Migration and abundant wildlife.' },
-    { country: ke, name: 'Diani Beach', cat: 'Beaches', lat: -4.2833, lng: 39.5833,
-      desc: 'Award-winning white-sand beach on the Indian Ocean.' },
-    { country: ke, name: 'Mount Kenya', cat: 'Mountains', lat: -0.1521, lng: 37.3084,
-      desc: "Kenya's highest mountain and a UNESCO World Heritage site." },
-    // Uganda
-    { country: ug, name: 'Bwindi Impenetrable Forest', cat: 'Nature', lat: -1.0667, lng: 29.6667,
-      desc: 'Ancient rainforest home to endangered mountain gorillas.' },
-    { country: ug, name: 'Murchison Falls National Park', cat: 'Safari', lat: 2.2833, lng: 31.6833,
-      desc: "Uganda's largest national park, bisected by the Nile." },
-    { country: ug, name: 'Lake Bunyonyi', cat: 'Nature', lat: -1.2833, lng: 29.9167,
-      desc: 'One of Africa\'s deepest lakes, dotted with 29 islands.' },
-  ];
-
-  for (const d of destData) {
-    if (!d.country) continue;
-    const cat = await prisma.destinationCategory.findUnique({ where: { name: d.cat } });
-    const existing = await prisma.destination.findFirst({ where: { name: d.name } });
+    const existing = await prisma.destination.findFirst({
+      where: { locationId: location.id, name: d.name },
+    });
     if (existing) continue;
 
-    const loc = await prisma.location.create({
+    const dest = await prisma.destination.create({
       data: {
-        countryId: d.country.id,
-        name: d.name,
-        latitude: d.lat,
-        longitude: d.lng,
-      },
-    });
-
-    await prisma.destination.create({
-      data: {
-        locationId: loc.id,
-        categoryId: cat?.id,
+        locationId: location.id,
+        categoryId: catMap.get(d.cat) ?? null,
         name: d.name,
         description: d.desc,
-        isFeatured: true,
-        status: 'active',
+        coverUrl: `https://picsum.photos/seed/${encodeURIComponent(d.name)}/800/600`,
+        isFeatured: destCount < 5,
       },
     });
-  }
-  console.log(`  ✅ ${destData.length} destinations`);
+    destCount++;
 
-  // 4. Sample business (VERIFIED) for demo — Section 40 Sprint 4 acceptance
-  const owner = await prisma.user.findFirst({ where: { email: 'test@example.com' } });
-  if (owner && tz) {
-    const existing = await prisma.business.findFirst({ where: { name: 'Serengeti Lodge (Demo)' } });
-    if (!existing) {
-      const biz = await prisma.business.create({
+    // Media (2 per destination)
+    for (let m = 0; m < 2; m++) {
+      await prisma.destinationMedia.create({
         data: {
-          ownerId: owner.id,
-          countryId: tz.id,
-          name: 'Serengeti Lodge (Demo)',
-          status: 'VERIFIED',
-          profile: {
-            create: {
-              description: 'Demo lodge near Serengeti National Park.',
-              phone: '+255700000000',
-              email: 'info@serengetilodge.example',
-            },
-          },
+          destinationId: dest.id,
+          mediaUrl: `https://picsum.photos/seed/${encodeURIComponent(d.name)}-${m}/800/600`,
+          sortOrder: m,
         },
       });
+    }
 
-      const hotelCat = await prisma.businessCategory.findFirst({ where: { name: 'Hotels & Accommodation' } });
-      if (hotelCat) {
-        await prisma.businessCategoryLink.create({
-          data: { businessId: biz.id, categoryId: hotelCat.id },
-        });
-      }
-
-      const loc = await prisma.location.create({
-        data: {
-          countryId: tz.id,
-          name: 'Serengeti Lodge',
-          address: 'Serengeti, Tanzania',
-          latitude: -2.3333,
-          longitude: 34.8333,
-        },
-      });
-      await prisma.businessLocation.create({
-        data: { businessId: biz.id, locationId: loc.id, isPrimary: true },
+    // Activities (2-3 per destination)
+    const acts = ACTIVITIES[d.cat] ?? [];
+    for (let a = 0; a < Math.min(3, acts.length); a++) {
+      await prisma.tourismActivity.create({
+        data: { destinationId: dest.id, name: acts[a] },
       });
     }
   }
-  console.log('  ✅ Demo business');
-  console.log('🎉 Tourism seed complete!');
+  console.log(`  ✅ ${destCount} destinations (with media + activities)`);
 }
-
-main()
-  .catch((e) => { console.error('❌', e); process.exit(1); })
-  .finally(() => prisma.$disconnect());

@@ -960,7 +960,16 @@ enum BusinessStatus {
   REJECTED
   SUSPENDED
 }
-
+enum ProviderType {
+  ACCOMMODATION
+  TOURISM
+  TOUR_GUIDE
+  TRANSPORT
+  CAR_RENTAL
+  TRAVEL_AGENCY
+  EVENT_ORGANIZER
+  OTHER
+}
 model BusinessCategory {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   @db.VarChar(100)
@@ -997,6 +1006,7 @@ model BusinessProfile {
   email       String?  @db.VarChar(255)
   logoUrl     String?  @map("logo_url") @db.Text
   coverUrl    String?  @map("cover_url") @db.Text
+  providerDetails Json @default("{}") @map("provider_details")
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -1307,6 +1317,7 @@ model BusinessSubscription {
   status     SubscriptionStatus @default(PENDING)
   startAt    DateTime?          @map("start_at") @db.Timestamptz(6)
   endAt      DateTime?          @map("end_at") @db.Timestamptz(6)
+  providerType ProviderType? @map("provider_type")
   createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 

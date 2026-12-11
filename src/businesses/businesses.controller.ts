@@ -4,6 +4,8 @@ import { BusinessesService } from './businesses.service';
 import { RegisterBusinessDto } from './dto/register-business.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorator';
+import { UpdateBusinessDto } from './dto/update-business.dto';
+import { Put } from '@nestjs/common';
 
 @ApiTags('Businesses')
 @Controller('businesses')
@@ -32,7 +34,24 @@ export class BusinessesController {
     @Param('id') id: string,
     @Body() body: { documentType: string; documentReference: string },
   ) { return this.businesses.submitVerification(user.id, id, body.documentType, body.documentReference); }
+@ApiBearerAuth()
+@Put(':id')
+updateBusiness(
+  @CurrentUser() user: AuthUser,
+  @Param('id') id: string,
+  @Body() dto: UpdateBusinessDto,
+) {
+  return this.businesses.updateBusiness(user.id, id, dto);
+}
 
+@ApiBearerAuth()
+@Post(':id/submit')
+submitForReview(
+  @CurrentUser() user: AuthUser,
+  @Param('id') id: string,
+) {
+  return this.businesses.submitForReview(user.id, id);
+}
   @ApiBearerAuth() @Post(':id/reviews')
   review(
     @CurrentUser() user: AuthUser,
