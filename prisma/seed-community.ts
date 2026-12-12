@@ -14,19 +14,15 @@ const POSTS = [
   'Anyone know good hotels near the stadium?',
   'Uganda Cranes are ready 🔥',
   'Saving up for the finals tickets!',
-  'Nairobi nightlife recommendations?',
-  'Can\'t wait for the opening ceremony',
-  'Who\'s watching from Kampala?',
-  'Tourism in East Africa is underrated',
-  'Match predictions thread 👇',
-  'AFCON PAMOJA is going to be historic',
-  'Kariakoo market haul today 🛍️',
-  'Maasai Mara never disappoints',
-  'First time flying to Zanzibar!',
-  'Football unites us all 🌍',
 ];
 
-const COMMENTS = ['Safi sana!', 'Niko pamoja!', 'Let\'s go!', 'Amazing!', 'Can\'t wait!', 'Nice!', 'True!'];
+const COMMENTS = [
+  'Safi sana!',
+  'Niko pamoja!',
+  'Let\'s go!',
+  'Amazing!',
+  'Can\'t wait!',
+];
 
 async function ensureFanUser(n: number): Promise<string> {
   const email = `seed-fan-${n}@afcon-seed.test`;
@@ -68,7 +64,7 @@ async function ensureFanUser(n: number): Promise<string> {
 }
 
 export async function seedCommunity() {
-  console.log('💬 Seeding community (fan users, posts, comments, reactions)...');
+  console.log('💬 Seeding community (fan users, posts, comments)...');
 
   // Fan users (10)
   const userIds: string[] = [];
@@ -77,30 +73,26 @@ export async function seedCommunity() {
   }
   console.log(`  ✅ ${userIds.length} fan users`);
 
-  // Posts (30)
+  // Posts (20)
   let postCount = 0;
   const postIds: string[] = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 20; i++) {
     const userId = userIds[i % userIds.length];
     const content = `${POSTS[i % POSTS.length]} #${i + 1}`;
-    const existing = await prisma.post.findFirst({
-      where: { userId, content },
-    });
+    const existing = await prisma.post.findFirst({ where: { userId, content } });
     if (existing) {
       postIds.push(existing.id);
       continue;
     }
-    const post = await prisma.post.create({
-      data: { userId, content },
-    });
+    const post = await prisma.post.create({ data: { userId, content } });
     postIds.push(post.id);
     postCount++;
   }
   console.log(`  ✅ ${postCount} posts`);
 
-  // Comments (100)
+  // Comments (50)
   let commentCount = 0;
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 50; i++) {
     const postId = postIds[i % postIds.length];
     const userId = userIds[(i + 1) % userIds.length];
     const content = COMMENTS[i % COMMENTS.length];
@@ -114,46 +106,7 @@ export async function seedCommunity() {
   }
   console.log(`  ✅ ${commentCount} comments`);
 
-  // Reactions (150)
-  let reactionCount = 0;
-  const types = ['LIKE', 'LOVE', 'WOW'] as const;
-  for (let i = 0; i < 150; i++) {
-    const postId = postIds[i % postIds.length];
-    const userId = userIds[i % userIds.length];
-    const reactionType = types[i % types.length];
-    try {
-      await prisma.reaction.create({ data: { postId, userId, reactionType } });
-      reactionCount++;
-    } catch {
-      // Duplicate — skip
-    }
-  }
-  console.log(`  ✅ ${reactionCount} reactions (deduped)`);
-
-  // Fan groups (3)
-  for (let g = 0; g < 3; g++) {
-    const name = `Seed Group ${g + 1}`;
-    const existing = await prisma.fanGroup.findFirst({ where: { name } });
-    if (existing) continue;
-    const group = await prisma.fanGroup.create({
-      data: {
-        name,
-        description: `Sample fan group ${g + 1}`,
-        createdBy: userIds[g],
-      },
-    });
-    for (let m = 0; m < 3; m++) {
-      try {
-        await prisma.fanGroupMember.create({
-          data: { groupId: group.id, userId: userIds[(g + m) % userIds.length] },
-        });
-      } catch {
-        // Duplicate
-      }
-    }
-  }
-  console.log(`  ✅ 3 fan groups`);
-
+  // Notification templates (5)
   const templates = [
     { code: 'MATCH_REMINDER', title: 'Match Reminder', body: 'Your match starts in 1 hour' },
     { code: 'ORDER_UPDATE', title: 'Order Update', body: 'Your order status has changed' },
@@ -172,3 +125,4 @@ export async function seedCommunity() {
     }
   }
   console.log(`  ✅ ${templates.length} notification templates`);
+}

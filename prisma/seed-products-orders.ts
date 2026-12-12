@@ -63,14 +63,17 @@ export async function seedProductsOrders() {
 
     for (let p = 0; p < products.length; p++) {
       const template = products[p];
-      const sku = `SEED-${biz.id.slice(0, 8)}-${p}`;
-      const existing = await prisma.productVariant.findUnique({ where: { sku } });
+      const sku = `SEED-${biz.id.slice(0, 8)}-${p}-${Math.random().toString(36).substring(2, 8)}`;
+
+      const existing = await prisma.productVariant.findFirst({
+        where: { sku },
+      });
       if (existing) continue;
 
       const product = await prisma.product.create({
         data: {
           businessId: biz.id,
-          name: `${template.name}`,
+          name: template.name,
           description: `Sample product for ${biz.name}`,
           status: 'ACTIVE',
           media: {
@@ -82,54 +85,22 @@ export async function seedProductsOrders() {
       });
       productCount++;
 
-      for (const biz of businesses) {
-        const cat = biz.categoryLinks[0]?.category.name ?? 'General Trading';
-        const products = PRODUCTS_BY_CAT[cat] ?? PRODUCTS_BY_CAT['General Trading'];
-
-        for (let p = 0; p < products.length; p++) {
-          const template = products[p];
-
-          // FIX: Unda SKU ya kipekee kwa kutumia product ID (UUID) badala ya index tu
-          // Hii inazuia "Unique constraint failed on sku" ikiwa seed inarudiwa
-          const sku = `SEED-${biz.id.slice(0, 8)}-${p}-${Math.random().toString(36).substring(2, 8)}`;
-
-          const existing = await prisma.productVariant.findFirst({
-            where: { sku },
-          });
-          if (existing) continue;
-
-          const product = await prisma.product.create({
-            data: {
-              businessId: biz.id,
-              name: `${template.name}`,
-              description: `Sample product for ${biz.name}`,
-              status: 'ACTIVE',
-              media: {
-                create: {
-                  mediaUrl: `https://picsum.photos/seed/prod${p}${biz.id.slice(0, 6)}/400/400`,
-                },
-              },
-            },
-          });
-          productCount++;
-
-          // Hapa ndipo code yako ilipoanzia
-          const currency = biz.country.currencyCode;
-          const variant = await prisma.productVariant.create({
-            data: {
-              productId: product.id,
-              sku, // Sasa sku ni ya kipekee kila mara
-              name: 'Standard',
-              priceMinor: BigInt(template.priceMinor),
-              currency,
-              inventory: {
-                create: { quantity: 50, reservedQuantity: 0 },
-              },
-            },
-          });
-          variantCount++;
-        }
-      }
+      const currency = biz.country.currencyCode;
+      await prisma.productVariant.create({
+        data: {
+          productId: product.id,
+          sku,
+          name: 'Standard',
+          priceMinor: BigInt(template.priceMinor),
+          currency,
+          inventory: {
+            create: { quantity: 50, reservedQuantity: 0 },
+          },
+        },
+      });
+      variantCount++;
+    }
+  }
   console.log(`  ✅ ${productCount} products`);
   console.log(`  ✅ ${variantCount} variants + inventory`);
 
@@ -148,7 +119,7 @@ export async function seedProductsOrders() {
     });
     if (variants.length === 0) continue;
 
-    const orderNumber = `SEED-ORD-${i.toString().padStart(5, '0')}`;
+    const orderNumber = `SEED-ORD-${i.toString().padStart(5, '0')}-${Math.random().toString(36).substring(2, 8)}`;
     const existing = await prisma.order.findUnique({ where: { orderNumber } });
     if (existing) continue;
 
