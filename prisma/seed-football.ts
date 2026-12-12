@@ -106,7 +106,14 @@ export async function seedFootball() {
   // 5. Stages
   const stages = ['Group Stage', 'Quarter-finals', 'Semi-finals', 'Final'];
   const stageRecords: { id: string }[] = [];
+  const baseDate = new Date('2027-06-10T00:00:00Z');
   for (let i = 0; i < stages.length; i++) {
+    // Kila stage inachukua siku 7
+    const start = new Date(baseDate);
+    start.setUTCDate(start.getUTCDate() + i * 7);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 6);
+
     const existing = await prisma.tournamentStage.findFirst({
       where: { tournamentId: tournament.id, stageOrder: i },
     });
@@ -117,13 +124,12 @@ export async function seedFootball() {
           tournamentId: tournament.id,
           name: stages[i],
           stageOrder: i,
-          startDate: new Date(`2027-06-${10 + i * 7}`),
-          endDate: new Date(`2027-06-${16 + i * 7}`),
+          startDate: start,
+          endDate: end,
         },
       }));
     stageRecords.push(record);
   }
-
   // 6. Tournament teams (assign groups)
   for (let i = 0; i < teamRecords.length; i++) {
     const t = teamRecords[i];
