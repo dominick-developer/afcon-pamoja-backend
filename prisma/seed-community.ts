@@ -154,7 +154,6 @@ export async function seedCommunity() {
   }
   console.log(`  ✅ 3 fan groups`);
 
-  // Notification templates (5)
   const templates = [
     { code: 'MATCH_REMINDER', title: 'Match Reminder', body: 'Your match starts in 1 hour' },
     { code: 'ORDER_UPDATE', title: 'Order Update', body: 'Your order status has changed' },
@@ -163,11 +162,13 @@ export async function seedCommunity() {
     { code: 'PROMOTION', title: 'Promotion', body: 'Special offers just for you' },
   ];
   for (const t of templates) {
-    await prisma.notificationTemplate.upsert({
+    const existing = await prisma.notificationTemplate.findUnique({
       where: { templateCode: t.code },
-      update: {},
-      create: { templateCode: t.code, title: t.title, body: t.body, language: 'en' },
     });
+    if (!existing) {
+      await prisma.notificationTemplate.create({
+        data: { templateCode: t.code, title: t.title, body: t.body, language: 'en' },
+      });
+    }
   }
   console.log(`  ✅ ${templates.length} notification templates`);
-}
