@@ -12,10 +12,16 @@ import { seedCommunity } from '../../prisma/seed-community';
 @ApiTags('Admin')
 @Controller('admin/seed')
 export class SeedController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   @Post()
   async runSeed(@Headers('x-seed-token') token: string) {
+    // === DEBUG LOGS ===
+    console.log('=== SEED DEBUG ===');
+    console.log('process.env.SEED_TOKEN:', process.env.SEED_TOKEN);
+    console.log('Header token:', token);
+    console.log('==================');
+
     const expected = process.env.SEED_TOKEN;
     if (!expected || token !== expected) {
       throw new UnauthorizedException('Invalid seed token');
