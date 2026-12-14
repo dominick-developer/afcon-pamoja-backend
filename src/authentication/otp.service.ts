@@ -84,21 +84,50 @@ export class OtpService {
           to: params.destination,
           subject: `${purposeText} — AFCON PAMOJA 2027`,
           html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-              <div style="text-align: center; margin-bottom: 30px;">
-                <h1 style="color: #06245C; margin: 0;">AFCON PAMOJA 2027</h1>
-                <p style="color: #77819E; margin: 4px 0;">One Africa. Three Nations. One Experience.</p>
-              </div>
-              <div style="background: #FAFBFF; border-radius: 12px; padding: 24px; text-align: center;">
-                <p style="color: #172344; font-size: 16px; margin: 0 0 16px;">${purposeText}</p>
-                <p style="color: #77819E; font-size: 14px; margin: 0 0 20px;">Tumia code hii kuthibitisha akaunti yako:</p>
-                <div style="background: #06245C; color: #FFC400; font-size: 32px; font-weight: 900; letter-spacing: 8px; padding: 16px; border-radius: 8px; display: inline-block;">${code}</div>
-                <p style="color: #77819E; font-size: 12px; margin: 20px 0 0;">Code itaisha baada ya dakika ${expiresInMinutes}.</p>
-              </div>
-              <p style="color: #77819E; font-size: 11px; text-align: center; margin-top: 24px;">
-                Kama hukutuma ombi hili, puuza email hii.
-              </p>
-            </div>
+            <!DOCTYPE html>
+            <html>
+            <body style="margin:0;padding:0;background-color:#F4F6FA;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#F4F6FA;padding:32px 16px;">
+                <tr>
+                  <td align="center">
+                    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(6,36,92,0.08);">
+                      <tr>
+                        <td style="background:linear-gradient(135deg,#06245C 0%,#0E3B8C 100%);padding:28px 24px;text-align:center;">
+                          <div style="display:inline-block;background:#FFC400;color:#06245C;font-weight:900;font-size:11px;letter-spacing:1.5px;padding:4px 12px;border-radius:20px;margin-bottom:10px;">
+                            KENYA • TANZANIA • UGANDA
+                          </div>
+                          <h1 style="color:#FFFFFF;font-size:24px;font-weight:900;margin:0;letter-spacing:0.5px;">AFCON PAMOJA 2027</h1>
+                          <p style="color:#B8C7E8;font-size:13px;margin:6px 0 0;">One Africa. Three Nations. One Experience.</p>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding:32px 28px;text-align:center;">
+                          <h2 style="color:#172344;font-size:20px;font-weight:800;margin:0 0 10px;">${purposeText}</h2>
+                          <p style="color:#5A6582;font-size:14px;line-height:1.6;margin:0 0 24px;">
+                            Use the 6-digit verification code below to continue. Do not share this code with anyone.
+                          </p>
+                          <div style="background:#F0F4FF;border:2px dashed #06245C;border-radius:12px;padding:18px 24px;display:inline-block;margin-bottom:24px;">
+                            <span style="font-family:'Courier New',monospace;font-size:34px;font-weight:900;letter-spacing:10px;color:#06245C;padding-left:10px;">${code}</span>
+                          </div>
+                          <p style="color:#77819E;font-size:12px;margin:0;">
+                            This code expires in <strong style="color:#172344;">${expiresInMinutes} minutes</strong>.
+                          </p>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="background:#FAFBFF;border-top:1px solid #EAEEF7;padding:18px 24px;text-align:center;">
+                          <p style="color:#8C96B0;font-size:11px;line-height:1.5;margin:0;">
+                            If you didn't request this code, you can safely ignore this email.<br/>
+                            &copy; 2027 AFCON PAMOJA. All rights reserved.
+                          </p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </body>
+            </html>
           `,
         });
 
