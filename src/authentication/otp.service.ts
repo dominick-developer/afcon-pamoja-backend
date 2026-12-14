@@ -77,7 +77,7 @@ export class OtpService {
           this.config.get<string>('resend.from') ||
           this.config.get<string>('RESEND_FROM') ||
           process.env.RESEND_FROM ||
-          'noreply@domainyako.com';
+          'noreply@smartbizsenseapp.com';
         const purposeText = this.purposeLabel(params.purpose);
         const { error } = await this.resend.emails.send({
           from: `AFCON PAMOJA <${from}>`,
