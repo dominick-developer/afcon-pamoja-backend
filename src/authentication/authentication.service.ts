@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -11,7 +12,6 @@ import { createHash } from 'crypto';
 import { PrismaService } from '../database/prisma.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { Logger } from '@nestjs/common'; // ongeza kwenye import ya @nestjs/common
 import { OtpService } from './otp.service';
 
 const ROLE_MAP: Record<string, string> = {
@@ -28,12 +28,14 @@ const DASHBOARD_MAP: Record<string, string> = {
 
 @Injectable()
 export class AuthenticationService {
-constructor(
-  private readonly prisma: PrismaService,
-  private readonly jwt: JwtService,
-  private readonly config: ConfigService,
-  private readonly otpService: OtpService,
-) {}
+  private readonly logger = new Logger(AuthenticationService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
+    private readonly otpService: OtpService,
+  ) { }
 
   async register(dto: RegisterDto) {
     if (!dto.email && !dto.phone) {
@@ -67,7 +69,6 @@ constructor(
         email: dto.email ?? null,
         phone: dto.phone ?? null,
         passwordHash,
-        // Phase 3 will change this to PENDING until email/phone verified.
         status: 'ACTIVE',
         profile: {
           create: {
@@ -90,28 +91,29 @@ constructor(
       },
       include: { profile: true, userRoles: { include: { role: true } } },
     });
-// Send verification OTPs (dev: logged to server console)
-const logger = new Logger(AuthenticationService.name);
-if (user.email) {
-  this.otpService
-    .sendOtp({
-      userId: user.id,
-      destination: user.email,
-      channel: 'EMAIL',
-      purpose: 'REGISTRATION',
-    })
-    .catch((e) => logger.error(`email OTP failed: ${e}`));
-}
-if (user.phone) {
-  this.otpService
-    .sendOtp({
-      userId: user.id,
-      destination: user.phone,
-      channel: 'SMS',
-      purpose: 'REGISTRATION',
-    })
-    .catch((e) => logger.error(`sms OTP failed: ${e}`));
-}
+
+    // Send OTPs
+    if (user.email) {
+      this.otpService
+        .sendOtp({
+          userId: user.id,
+          destination: user.email,
+          channel: 'EMAIL',
+          purpose: 'REGISTRATION',
+        })
+        .catch((e) => this.logger.error(`email OTP failed: ${e}`));
+    }
+    if (user.phone) {
+      this.otpService
+        .sendOtp({
+          userId: user.id,
+          destination: user.phone,
+          channel: 'SMS',
+          purpose: 'REGISTRATION',
+        })
+        .catch((e) => this.logger.error(`sms OTP failed: ${e}`));
+    }
+
     return this.buildAuthResponse(user);
   }
 
@@ -206,7 +208,6 @@ if (user.phone) {
       throw new UnauthorizedException('User not active');
     }
 
-    // Rotate: revoke old session, issue new tokens
     await this.prisma.userSession.update({
       where: { id: session.id },
       data: { revokedAt: new Date() },
@@ -215,92 +216,94 @@ if (user.phone) {
     return this.buildAuthResponse(user);
   }
 
+  async verifyEmail(userId: string, code: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true, userRoles: { include: { role: true } } },
+    });
+    if (!user) throw new UnauthorizedException('User not found');
+    if (!user.email) throw new BadRequestException('No email on account');
+
+    if (!user.emailVerifiedAt) {
+      await this.otpService.verifyOtp({
+        userId,
+        destination: user.email,
+        purpose: 'REGISTRATION',
+        code,
+      });
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { emailVerifiedAt: new Date() },
+      });
+    }
+
+    const fresh = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true, userRoles: { include: { role: true } } },
+    });
+    return this.buildAuthResponse(fresh!);
+  }
+
+  async verifyPhone(userId: string, code: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true, userRoles: { include: { role: true } } },
+    });
+    if (!user) throw new UnauthorizedException('User not found');
+    if (!user.phone) throw new BadRequestException('No phone on account');
+
+    if (!user.phoneVerifiedAt) {
+      await this.otpService.verifyOtp({
+        userId,
+        destination: user.phone,
+        purpose: 'REGISTRATION',
+        code,
+      });
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { phoneVerifiedAt: new Date() },
+      });
+    }
+
+    const fresh = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { profile: true, userRoles: { include: { role: true } } },
+    });
+    return this.buildAuthResponse(fresh!);
+  }
+
+  async resendOtp(userId: string, channel: 'email' | 'phone') {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('User not found');
+
+    if (channel === 'email') {
+      if (!user.email) throw new BadRequestException('No email on account');
+      if (user.emailVerifiedAt)
+        throw new BadRequestException('Email already verified');
+      return this.otpService.sendOtp({
+        userId,
+        destination: user.email,
+        channel: 'EMAIL',
+        purpose: 'REGISTRATION',
+      });
+    }
+    if (!user.phone) throw new BadRequestException('No phone on account');
+    if (user.phoneVerifiedAt)
+      throw new BadRequestException('Phone already verified');
+    return this.otpService.sendOtp({
+      userId,
+      destination: user.phone,
+      channel: 'SMS',
+      purpose: 'REGISTRATION',
+    });
+  }
+
   private deriveAccountType(roles: string[]): string {
     if (roles.includes('business')) return 'business';
     if (roles.includes('provider')) return 'provider';
     return 'fan';
   }
-async verifyEmail(userId: string, code: string) {
-  const user = await this.prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true, userRoles: { include: { role: true } } },
-  });
-  if (!user) throw new UnauthorizedException('User not found');
-  if (!user.email) throw new BadRequestException('No email on account');
 
-  if (!user.emailVerifiedAt) {
-    await this.otpService.verifyOtp({
-      userId,
-      destination: user.email,
-      purpose: 'REGISTRATION',
-      code,
-    });
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { emailVerifiedAt: new Date() },
-    });
-  }
-
-  const fresh = await this.prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true, userRoles: { include: { role: true } } },
-  });
-  return this.buildAuthResponse(fresh!);
-}
-
-async verifyPhone(userId: string, code: string) {
-  const user = await this.prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true, userRoles: { include: { role: true } } },
-  });
-  if (!user) throw new UnauthorizedException('User not found');
-  if (!user.phone) throw new BadRequestException('No phone on account');
-
-  if (!user.phoneVerifiedAt) {
-    await this.otpService.verifyOtp({
-      userId,
-      destination: user.phone,
-      purpose: 'REGISTRATION',
-      code,
-    });
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { phoneVerifiedAt: new Date() },
-    });
-  }
-
-  const fresh = await this.prisma.user.findUnique({
-    where: { id: userId },
-    include: { profile: true, userRoles: { include: { role: true } } },
-  });
-  return this.buildAuthResponse(fresh!);
-}
-
-async resendOtp(userId: string, channel: 'email' | 'phone') {
-  const user = await this.prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new UnauthorizedException('User not found');
-
-  if (channel === 'email') {
-    if (!user.email) throw new BadRequestException('No email on account');
-    if (user.emailVerifiedAt)
-      throw new BadRequestException('Email already verified');
-    return this.otpService.sendOtp({
-      userId,
-      destination: user.email,
-      channel: 'EMAIL',
-      purpose: 'REGISTRATION',
-    });
-  }
-  if (!user.phone) throw new BadRequestException('No phone on account');
-  if (user.phoneVerifiedAt)
-    throw new BadRequestException('Phone already verified');
-  return this.otpService.sendOtp({
-    userId,
-    destination: user.phone,
-    channel: 'SMS',
-    purpose: 'REGISTRATION',
-  });
-}
   private async buildAuthResponse(user: any) {
     const roles = user.userRoles.map((ur: any) => ur.role.name);
     const accountType = this.deriveAccountType(roles);
@@ -315,7 +318,6 @@ async resendOtp(userId: string, channel: 'email' | 'phone') {
       expiresIn: this.config.get<string>('jwt.refreshExpiresIn'),
     });
 
-    // Persist session so we can revoke + rotate refresh tokens
     const refreshHash = createHash('sha256')
       .update(refreshToken)
       .digest('hex');
