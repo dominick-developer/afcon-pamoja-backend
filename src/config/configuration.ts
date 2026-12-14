@@ -28,6 +28,10 @@ export default () => ({
     timeCost: parseInt(process.env.ARGON2_TIME_COST ?? '2', 10),
     parallelism: parseInt(process.env.ARGON2_PARALLELISM ?? '1', 10),
   },
+  resend: {
+    apiKey: process.env.RESEND_API_KEY,
+    from: process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev',
+  },
   otp: {
     length: parseInt(process.env.OTP_LENGTH ?? '6', 10),
     expiresInMinutes: parseInt(process.env.OTP_EXPIRES_IN_MINUTES ?? '10', 10),
