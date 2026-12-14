@@ -18,7 +18,11 @@ export class OtpService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
   ) {
-    const apiKey = this.config.get<string>('resend.apiKey');
+    const apiKey =
+      this.config.get<string>('resend.apiKey') ||
+      this.config.get<string>('RESEND_API_KEY') ||
+      process.env.RESEND_API_KEY;
+
     if (apiKey) {
       this.resend = new Resend(apiKey);
     } else {
@@ -69,7 +73,11 @@ export class OtpService {
     // ── Send via Resend (email) au log (SMS) ──
     if (params.channel === 'EMAIL' && this.resend) {
       try {
-        const from = this.config.get<string>('resend.from') ?? 'onboarding@resend.dev';
+        const from =
+          this.config.get<string>('resend.from') ||
+          this.config.get<string>('RESEND_FROM') ||
+          process.env.RESEND_FROM ||
+          'noreply@domainyako.com';
         const purposeText = this.purposeLabel(params.purpose);
         const { error } = await this.resend.emails.send({
           from: `AFCON PAMOJA <${from}>`,
