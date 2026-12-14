@@ -297,7 +297,51 @@ export class AuthenticationService {
       purpose: 'REGISTRATION',
     });
   }
+  async forgotPassword(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    // Usionyeshe kama email haipo — security best practice
+    if (!user) {
+      return { success: true, message: 'If the email exists, a reset code has been sent.' };
+    }
 
+    await this.otpService.sendOtp({
+      userId: user.id,
+      destination: email,
+      channel: 'EMAIL',
+      purpose: 'PASSWORD_RESET',
+    });
+
+    return { success: true, message: 'If the email exists, a reset code has been sent.' };
+  }
+
+  async resetPassword(email: string, code: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new BadRequestException('Invalid reset request');
+
+    await this.otpService.verifyOtp({
+      userId: user.id,
+      destination: email,
+      purpose: 'PASSWORD_RESET',
+      code,
+    });
+
+    const passwordHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id,
+    });
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    // Revoke all sessions (force re-login)
+    await this.prisma.userSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
+    return { success: true, message: 'Password reset successful. Please login.' };
+  }
   private deriveAccountType(roles: string[]): string {
     if (roles.includes('business')) return 'business';
     if (roles.includes('provider')) return 'provider';
