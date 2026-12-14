@@ -15,6 +15,9 @@ import { CountriesModule } from './countries/countries.module';
 // Sprint 3
 import { FootballModule } from './football/football.module';
 
+//added spint [explore module]
+import { ExploreModule } from './explore/explore.module';
+
 // Sprint 4
 import { TourismModule } from './tourism/tourism.module';
 import { BusinessesModule } from './businesses/businesses.module';
