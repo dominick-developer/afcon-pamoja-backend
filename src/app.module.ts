@@ -62,6 +62,7 @@ import { RolesGuard } from './common/guards/roles.guard';
     LocationsModule,
     FootballModule,
     TourismModule,
+    ExploreModule,
     BusinessesModule,
     MarketplaceModule,
     PaymentsModule,

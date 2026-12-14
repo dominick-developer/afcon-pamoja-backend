@@ -838,10 +838,15 @@ model Destination {
   locationId  String   @map("location_id") @db.Uuid
   categoryId  String?  @map("category_id") @db.Uuid
   name        String   @db.VarChar(200)
+  slug        String?  @unique @db.VarChar(200)           // ← MPYA
   description String?  @db.Text
   coverUrl    String?  @map("cover_url") @db.Text
   isFeatured  Boolean  @default(false) @map("is_featured")
   status      String   @default("active") @db.VarChar(20)
+  familyFriendly     Boolean  @default(false) @map("family_friendly")           // ← MPYA
+  verificationStatus String   @default("registered") @map("verification_status") @db.VarChar(30)  // ← MPYA
+  experienceTags     String[] @default([]) @map("experience_tags")             // ← MPYA
+  accessibilityInfo  Json     @default("{}") @map("accessibility_info")         // ← MPYA
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -854,9 +859,9 @@ model Destination {
   @@index([locationId])
   @@index([categoryId])
   @@index([status])
+  @@index([verificationStatus])   // ← MPYA
   @@map("destinations")
 }
-
 model DestinationMedia {
   id            String   @id @default(uuid()) @db.Uuid
   destinationId String   @map("destination_id") @db.Uuid
