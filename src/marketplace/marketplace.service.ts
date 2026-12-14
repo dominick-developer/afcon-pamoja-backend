@@ -354,28 +354,37 @@ export class MarketplaceService {
 
   async sellerCreateProduct(userId: string, businessId: string, dto: CreateProductDto) {
     const biz = await this.assertBusinessOwner(userId, businessId);
-    if (biz.status !== 'VERIFIED') throw new BadRequestException('Business haijathibitishwa');
+      async createProduct(userId: string, businessId: string, dto: CreateProductDto) {
+      const biz = await this.prisma.business.findFirst({
+        where: { id: businessId, ownerId: userId },
+      });
+      if (!biz) throw new NotFoundException('Business not found');
 
-    return this.prisma.product.create({
-      data: {
-        businessId,
-        categoryId: dto.categoryId,
-        name: dto.name,
-        description: dto.description,
-        status: 'ACTIVE',
-        variants: {
-          create: {
-            sku: dto.sku,
-            name: dto.variantName,
-            priceMinor: BigInt(dto.priceMinor),
-            currency: dto.currency,
-            inventory: { create: { quantity: dto.initialStock } },
+      // Business PENDING → DRAFT (haiwezi ku-publish)
+      // Business VERIFIED → ACTIVE (inaweza ku-publish)
+      const productStatus = biz.status === 'VERIFIED' ? 'ACTIVE' : 'DRAFT';
+
+      return this.prisma.product.create({
+        data: {
+          businessId,
+          name: dto.name,
+          description: dto.description,
+          categoryId: dto.categoryId,
+          status: productStatus,  // ← DRAFT kama PENDING, ACTIVE kama VERIFIED
+          variants: {
+            create: {
+              sku: dto.sku ?? `SKU-${Date.now()}`,
+              name: dto.variantName ?? 'Standard',
+              priceMinor: dto.priceMinor,
+              currency: dto.currency,
+              inventory: {
+                create: { quantity: dto.quantity ?? 0, reservedQuantity: 0 },
+              },
+            },
           },
         },
-      },
-      include: { variants: { include: { inventory: true } } },
-    });
-  }
+      });
+    }
 
   async sellerUpdateInventory(userId: string, variantId: string, quantity: number) {
     const v = await this.prisma.productVariant.findUnique({

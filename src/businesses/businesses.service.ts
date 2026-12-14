@@ -25,9 +25,10 @@ async updateBusiness(
   });
   if (!biz) throw new NotFoundException('Business not found');
   if (biz.ownerId !== userId) throw new ForbiddenException('Not your business');
-  if (biz.verifications.length > 0) {
+  // Business inaweza ku-edit isipokuwa status === VERIFIED (tayari imethibitishwa)
+  if (biz.status === 'VERIFIED') {
     throw new ForbiddenException(
-      'Cannot edit business after verification submitted',
+      'Cannot edit business after verification approved',
     );
   }
 
