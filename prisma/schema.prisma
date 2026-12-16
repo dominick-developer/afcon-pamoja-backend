@@ -141,6 +141,7 @@ model User {
   TransportRequest   TransportRequest[]
   MatchPrediction    MatchPrediction[]
   TourGuide          TourGuide?
+  touristProfile     TouristProfile?
 
   @@index([status, deletedAt])
   @@map("users")
@@ -855,6 +856,7 @@ model Destination {
   media      DestinationMedia[]
   activities TourismActivity[]
   favorites  DestinationFavorite[]
+  touristPlanDestinations TouristTravelPlanDestination[]
 
   @@index([locationId])
   @@index([categoryId])
@@ -1994,4 +1996,109 @@ model NotificationTemplate {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("notification_templates")
+}
+// ============================================================
+// DOMAIN 16 — TOURIST
+// Tourist account — separate from Fan, Business, Provider
+// ============================================================
+
+model TouristProfile {
+  id                     String    @id @default(uuid()) @db.Uuid
+  userId                 String    @unique @map("user_id") @db.Uuid
+  firstName              String    @map("first_name") @db.VarChar(100)
+  middleName             String?   @map("middle_name") @db.VarChar(100)
+  lastName               String    @map("last_name") @db.VarChar(100)
+  dateOfBirth            DateTime? @map("date_of_birth") @db.Date
+  gender                 String?   @db.VarChar(20)
+  nationality            String?   @db.VarChar(2)
+  countryOfResidence     String?   @map("country_of_residence") @db.VarChar(2)
+  profilePhoto           String?   @map("profile_photo") @db.Text
+  preferredLanguage      String    @default("en") @map("preferred_language") @db.VarChar(5)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  travelInterests   TouristTravelInterest[]
+  preferences       TouristPreferences?
+  travelPlans       TouristTravelPlan[]
+  savedItems        TouristSavedItem[]
+
+  @@map("tourist_profiles")
+}
+
+model TouristTravelInterest {
+  id            String   @id @default(uuid()) @db.Uuid
+  touristId     String   @map("tourist_id") @db.Uuid
+  interestType  String   @map("interest_type") @db.VarChar(50)
+  interestValue String   @map("interest_value") @db.VarChar(200)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tourist TouristProfile @relation(fields: [touristId], references: [id], onDelete: Cascade)
+
+  @@index([touristId])
+  @@map("tourist_travel_interests")
+}
+
+model TouristPreferences {
+  id                        String   @id @default(uuid()) @db.Uuid
+  touristId                 String   @unique @map("tourist_id") @db.Uuid
+  accommodationPreferences  String[] @default([]) @map("accommodation_preferences")
+  transportPreferences      String[] @default([]) @map("transport_preferences")
+  budgetMin                 Int?     @map("budget_min")
+  budgetMax                 Int?     @map("budget_max")
+  currency                  String?  @db.VarChar(3)
+  accessibilityRequirements String?  @map("accessibility_requirements") @db.Text
+  familyOrGroupTravel       Boolean  @default(false) @map("family_or_group_travel")
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tourist TouristProfile @relation(fields: [touristId], references: [id], onDelete: Cascade)
+
+  @@map("tourist_preferences")
+}
+
+model TouristTravelPlan {
+  id           String    @id @default(uuid()) @db.Uuid
+  touristId    String    @map("tourist_id") @db.Uuid
+  planName     String    @map("plan_name") @db.VarChar(200)
+  startDate    DateTime? @map("start_date") @db.Date
+  endDate      DateTime? @map("end_date") @db.Date
+  travelStatus String    @default("planning") @map("travel_status") @db.VarChar(20)
+  notes        String?   @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tourist      TouristProfile                    @relation(fields: [touristId], references: [id], onDelete: Cascade)
+  destinations TouristTravelPlanDestination[]
+
+  @@index([touristId])
+  @@map("tourist_travel_plans")
+}
+
+model TouristTravelPlanDestination {
+  id            String  @id @default(uuid()) @db.Uuid
+  travelPlanId  String  @map("travel_plan_id") @db.Uuid
+  destinationId String  @map("destination_id") @db.Uuid
+  visitOrder    Int     @default(0) @map("visit_order")
+  notes         String? @db.Text
+
+  travelPlan  TouristTravelPlan @relation(fields: [travelPlanId], references: [id], onDelete: Cascade)
+  destination Destination       @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([travelPlanId, destinationId])
+  @@index([travelPlanId])
+  @@map("tourist_travel_plan_destinations")
+}
+
+model TouristSavedItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  touristId String   @map("tourist_id") @db.Uuid
+  itemType  String   @map("item_type") @db.VarChar(50)
+  itemId    String   @map("item_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tourist TouristProfile @relation(fields: [touristId], references: [id], onDelete: Cascade)
+
+  @@unique([touristId, itemType, itemId])
+  @@index([touristId])
+  @@map("tourist_saved_items")
 }
