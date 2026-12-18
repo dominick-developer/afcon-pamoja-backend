@@ -11,8 +11,24 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   app.use(helmet());
+  const rawOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
+    : [];
+
   app.enableCors({
-    origin: process.env.CORS_ORIGINS?.split(',') ?? '*',
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        rawOrigins.includes(origin) ||
+        origin.endsWith(".web.app") ||
+        origin.endsWith(".firebaseapp.com") ||
+        origin.startsWith("http://localhost:")
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      }
+    },
     credentials: true,
   });
 
