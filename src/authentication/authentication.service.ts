@@ -18,12 +18,16 @@ const ROLE_MAP: Record<string, string> = {
   FAN: 'fan',
   BUSINESS: 'business',
   PROVIDER: 'provider',
+  TOURIST: 'tourist',
+  ADMIN: 'admin',
 };
 
 const DASHBOARD_MAP: Record<string, string> = {
   fan: '/home',
   business: '/business/dashboard',
   provider: '/provider/dashboard',
+  tourist: '/tourist/dashboard',
+  admin: '/dashboard',
 };
 
 @Injectable()
@@ -343,8 +347,10 @@ export class AuthenticationService {
     return { success: true, message: 'Password reset successful. Please login.' };
   }
   private deriveAccountType(roles: string[]): string {
+    if (roles.includes('admin') || roles.includes('super_admin')) return 'admin';
     if (roles.includes('business')) return 'business';
     if (roles.includes('provider')) return 'provider';
+    if (roles.includes('tourist')) return 'tourist';
     return 'fan';
   }
 
