@@ -48,6 +48,11 @@ import { AuditModule } from './audit/audit.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 
+import { CustomersModule } from './customers/customers.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { MarketingModule } from './marketing/marketing.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { SupportModule } from './support/support.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -79,6 +84,11 @@ import { RolesGuard } from './common/guards/roles.guard';
     EventsModule,
     ModerationModule,
     AdminModule,
+    CustomersModule,
+    ReviewsModule,
+    MarketingModule,
+    AnalyticsModule,
+    SupportModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

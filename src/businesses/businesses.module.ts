@@ -7,5 +7,6 @@ import { DocumentsService } from './documents.service';
 @Module({
     controllers: [BusinessesController, DocumentsController],
     providers: [BusinessesService, DocumentsService],
+    exports: [BusinessesService],
 })
 export class BusinessesModule { }

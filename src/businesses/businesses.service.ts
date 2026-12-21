@@ -285,7 +285,15 @@ export class BusinessesService {
       include: { profile: true, verifications: true },
     });
   }
-
+  async getPrimaryForOwner(userId: string) {
+    const biz = await this.prisma.business.findFirst({
+      where: { ownerId: userId },
+      include: { profile: true, verifications: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!biz) throw new NotFoundException('Business not found');
+    return biz;
+  }
   async submitVerification(
     userId: string,
     businessId: string,
