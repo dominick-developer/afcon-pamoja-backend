@@ -2,12 +2,12 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🏨 Seeding hospitality + transport...');
+  console.log('ðŸ¨ Seeding hospitality + transport...');
 
   const owner = await prisma.user.findFirst({ where: { email: 'test@example.com' } });
-  if (!owner) { console.log('⚠️  test@example.com haipo'); return; }
+  if (!owner) { console.log('âš ï¸  test@example.com haipo'); return; }
   const tz = await prisma.country.findUnique({ where: { isoCode: 'TZ' } });
-  if (!tz) { console.log('❌ Tanzania haipo'); return; }
+  if (!tz) { console.log('âŒ Tanzania haipo'); return; }
 
   // ---- 1. Accommodation business ----
   let hotelBiz = await prisma.business.findFirst({ where: { name: 'Serengeti Lodge (Demo)' } });
@@ -70,15 +70,15 @@ async function main() {
       });
     }
   }
-  console.log('  ✅ Accommodation + units + availability');
+  console.log('  âœ… Accommodation + units + availability');
 
   // ---- 2. Transport provider ----
-  let transBiz = await prisma.business.findFirst({ where: { name: 'Pamoja Rides (Demo)' } });
+  let transBiz = await prisma.business.findFirst({ where: { name: 'Mavo Rides (Demo)' } });
   if (!transBiz) {
     transBiz = await prisma.business.create({
       data: {
         ownerId: owner.id, countryId: tz.id,
-        name: 'Pamoja Rides (Demo)', status: 'VERIFIED',
+        name: 'Mavo Rides (Demo)', status: 'VERIFIED',
         profile: { create: { description: 'Airport transfers and city rides', phone: '+255700333333' } },
       },
     });
@@ -122,10 +122,10 @@ async function main() {
       },
     });
   }
-  console.log('  ✅ Transport provider + vehicles + services');
-  console.log('🎉 Hospitality seed complete!');
+  console.log('  âœ… Transport provider + vehicles + services');
+  console.log('ðŸŽ‰ Hospitality seed complete!');
 }
 
 main()
-  .catch((e) => { console.error('❌', e); process.exit(1); })
+  .catch((e) => { console.error('âŒ', e); process.exit(1); })
   .finally(() => prisma.$disconnect());

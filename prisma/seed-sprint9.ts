@@ -2,10 +2,10 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Seeding Sprint 9 models...');
+  console.log('ðŸŒ± Seeding Sprint 9 models...');
 
   const testUser = await prisma.user.findFirst({ where: { email: 'test@example.com' } });
-  if (!testUser) { console.log('⚠️  test@example.com haipo'); return; }
+  if (!testUser) { console.log('âš ï¸  test@example.com haipo'); return; }
 
   // 1. Tour Guides
   const guidesData = [
@@ -57,11 +57,11 @@ async function main() {
       },
     });
   }
-  console.log(`  ✅ ${guidesData.length} tour guides`);
+  console.log(`  âœ… ${guidesData.length} tour guides`);
 
   // 2. Opportunities
   const oppsData = [
-    { title: 'Event Volunteers for AFCON 2027', type: 'volunteer', desc: 'Join the organizing team' },
+    { title: 'Event Volunteers for MAVO AFRICA 2026', type: 'volunteer', desc: 'Join the organizing team' },
     { title: 'Match Day Stewards', type: 'job', desc: 'Stadium management roles' },
     { title: 'Tourism Ambassadors', type: 'job', desc: 'Guide visitors in TZ, KE, UG' },
     { title: 'Business Partnership Program', type: 'partnership', desc: 'Become an official partner' },
@@ -80,13 +80,13 @@ async function main() {
       });
     }
   }
-  console.log(`  ✅ ${oppsData.length} opportunities`);
+  console.log(`  âœ… ${oppsData.length} opportunities`);
 
   // 3. Advertisements
   const adsData = [
-    { title: 'Serengeti Lodge — AFCON Special', placement: 'home_top' },
-    { title: 'Pamoja Sports Shop — Jerseys', placement: 'marketplace_banner' },
-    { title: 'Pamoja Rides — Airport Transfers', placement: 'sidebar' },
+    { title: 'Serengeti Lodge â€” MAVO Special', placement: 'home_top' },
+    { title: 'Mavo Sports Shop â€” Jerseys', placement: 'marketplace_banner' },
+    { title: 'Mavo Rides â€” Airport Transfers', placement: 'sidebar' },
   ];
   for (const a of adsData) {
     const existing = await prisma.advertisement.findFirst({ where: { title: a.title } });
@@ -102,7 +102,7 @@ async function main() {
       });
     }
   }
-  console.log(`  ✅ ${adsData.length} advertisements`);
+  console.log(`  âœ… ${adsData.length} advertisements`);
 
   // 4. Notification Templates
   const templatesData = [
@@ -119,11 +119,11 @@ async function main() {
       });
     }
   }
-  console.log(`  ✅ ${templatesData.length} notification templates`);
+  console.log(`  âœ… ${templatesData.length} notification templates`);
 
   // 5. Content pages (if none)
   const pagesData = [
-    { slug: 'about', title: 'Kuhusu AFCON PAMOJA', body: 'AFCON PAMOJA ni jukwaa huru la AFCON 2027.' },
+    { slug: 'about', title: 'Kuhusu MAVO AFRICA', body: 'MAVO AFRICA ni jukwaa huru la MAVO AFRICA 2026.' },
     { slug: 'terms', title: 'Masharti ya Matumizi', body: 'Masharti na sheria za matumizi ya jukwaa.' },
     { slug: 'privacy', title: 'Sera ya Faragha', body: 'Jinsi tunavyolinda data yako.' },
   ];
@@ -135,11 +135,11 @@ async function main() {
       });
     }
   }
-  console.log(`  ✅ ${pagesData.length} content pages`);
+  console.log(`  âœ… ${pagesData.length} content pages`);
 
-  console.log('🎉 Sprint 9 seed complete!');
+  console.log('ðŸŽ‰ Sprint 9 seed complete!');
 }
 
 main()
-  .catch((e) => { console.error('❌', e); process.exit(1); })
+  .catch((e) => { console.error('âŒ', e); process.exit(1); })
   .finally(() => prisma.$disconnect());

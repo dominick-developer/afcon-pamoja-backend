@@ -1,9 +1,9 @@
-// Sprint 5 — Marketplace demo seed
+// Sprint 5 â€” Marketplace demo seed
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🛒 Seeding marketplace...');
+  console.log('ðŸ›’ Seeding marketplace...');
 
   // 1. Product categories
   const cats = [
@@ -18,31 +18,31 @@ async function main() {
     const cat = found ?? await prisma.productCategory.create({ data: c });
     catMap[c.name] = cat;
   }
-  console.log(`  ✅ ${cats.length} categories`);
+  console.log(`  âœ… ${cats.length} categories`);
 
-  // 2. Seller business — Pamoja Sports Shop (owned by test@example.com)
+  // 2. Seller business â€” Mavo Sports Shop (owned by test@example.com)
   const owner = await prisma.user.findFirst({ where: { email: 'test@example.com' } });
   if (!owner) {
-    console.log('  ⚠️  test@example.com haipo. Endesha seed-tourism kwanza.');
+    console.log('  âš ï¸  test@example.com haipo. Endesha seed-tourism kwanza.');
     return;
   }
 
   const tz = await prisma.country.findUnique({ where: { isoCode: 'TZ' } });
-  if (!tz) { console.log('  ❌ Tanzania haipo'); return; }
+  if (!tz) { console.log('  âŒ Tanzania haipo'); return; }
 
-  let shop = await prisma.business.findFirst({ where: { name: 'Pamoja Sports Shop (Demo)' } });
+  let shop = await prisma.business.findFirst({ where: { name: 'Mavo Sports Shop (Demo)' } });
   if (!shop) {
     shop = await prisma.business.create({
       data: {
         ownerId: owner.id,
         countryId: tz.id,
-        name: 'Pamoja Sports Shop (Demo)',
+        name: 'Mavo Sports Shop (Demo)',
         status: 'VERIFIED',
         profile: {
           create: {
-            description: 'Demo sports shop for AFCON PAMOJA marketplace.',
+            description: 'Demo sports shop for MAVO AFRICA marketplace.',
             phone: '+255700111111',
-            email: 'shop@pamoja.example',
+            email: 'shop@mavoafrica.example',
           },
         },
       },
@@ -56,9 +56,9 @@ async function main() {
 
   // 3. Products with variants
   const productsData = [
-    { name: 'AFCON 2027 Home Jersey', cat: 'Jerseys & Apparel', priceMinor: 5000000, currency: 'TZS', qty: 100, sku: 'JERSEY-001', variantName: 'Size M' },
-    { name: 'AFCON 2027 Away Jersey', cat: 'Jerseys & Apparel', priceMinor: 5000000, currency: 'TZS', qty: 80, sku: 'JERSEY-002', variantName: 'Size L' },
-    { name: 'Pamoja Football (Size 5)', cat: 'Football Gear', priceMinor: 3500000, currency: 'TZS', qty: 50, sku: 'BALL-001', variantName: 'Standard' },
+    { name: 'MAVO Africa Home Jersey', cat: 'Jerseys & Apparel', priceMinor: 5000000, currency: 'TZS', qty: 100, sku: 'JERSEY-001', variantName: 'Size M' },
+    { name: 'MAVO Africa Away Jersey', cat: 'Jerseys & Apparel', priceMinor: 5000000, currency: 'TZS', qty: 80, sku: 'JERSEY-002', variantName: 'Size L' },
+    { name: 'Mavo Football (Size 5)', cat: 'Football Gear', priceMinor: 3500000, currency: 'TZS', qty: 50, sku: 'BALL-001', variantName: 'Standard' },
     { name: 'Kenya Scarf', cat: 'Souvenirs', priceMinor: 1500000, currency: 'TZS', qty: 200, sku: 'SCARF-KE', variantName: 'One Size' },
     { name: 'Tanzania Cap', cat: 'Accessories', priceMinor: 1200000, currency: 'TZS', qty: 150, sku: 'CAP-TZ', variantName: 'Adjustable' },
   ];
@@ -72,7 +72,7 @@ async function main() {
         businessId: shop.id,
         categoryId: catMap[p.cat]?.id,
         name: p.name,
-        description: `Demo product — ${p.name}`,
+        description: `Demo product â€” ${p.name}`,
         status: 'ACTIVE',
       },
     });
@@ -91,10 +91,10 @@ async function main() {
       data: { variantId: variant.id, quantity: p.qty },
     });
   }
-  console.log(`  ✅ ${productsData.length} products + inventory`);
-  console.log('🎉 Marketplace seed complete!');
+  console.log(`  âœ… ${productsData.length} products + inventory`);
+  console.log('ðŸŽ‰ Marketplace seed complete!');
 }
 
 main()
-  .catch((e) => { console.error('❌', e); process.exit(1); })
+  .catch((e) => { console.error('âŒ', e); process.exit(1); })
   .finally(() => prisma.$disconnect());

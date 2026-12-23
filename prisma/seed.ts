@@ -20,24 +20,24 @@ const SEED_STEPS = [
 ];
 
 async function main() {
-  console.log('🚀 AFCON PAMOJA 2027 — Full Seeding\n');
+  console.log('ðŸš€ MAVO AFRICA â€” Full Seeding\n');
   const start = Date.now();
   for (const step of SEED_STEPS) {
-    console.log(`\n▶️  ${step.name}`);
+    console.log(`\nâ–¶ï¸  ${step.name}`);
     try {
       await step.fn();
     } catch (e) {
-      console.error(`❌ Step "${step.name}" failed:`, e);
+      console.error(`âŒ Step "${step.name}" failed:`, e);
       process.exit(1);
     }
   }
   const duration = ((Date.now() - start) / 1000).toFixed(1);
-  console.log(`\n✨ All seeds complete in ${duration}s`);
+  console.log(`\nâœ¨ All seeds complete in ${duration}s`);
 }
 
 main()
   .catch((e) => {
-    console.error('❌ Seeding failed:', e);
+    console.error('âŒ Seeding failed:', e);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

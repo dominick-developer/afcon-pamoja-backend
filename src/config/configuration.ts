@@ -3,7 +3,7 @@ export default () => ({
     env: process.env.NODE_ENV ?? 'development',
     port: parseInt(process.env.PORT ?? '3000', 10),
     prefix: process.env.API_PREFIX ?? 'api/v1',
-    name: process.env.APP_NAME ?? 'AFCON PAMOJA 2027',
+    name: process.env.APP_NAME ?? 'MAVO AFRICA',
   },
   cors: {
     origins: process.env.CORS_ORIGINS ?? 'http://localhost:3001',

@@ -1,7 +1,7 @@
 {
-    "name": "afcon-pamoja-backend",
+    "name": "mavo-africa-backend",
     "version": "0.1.0",
-    "description": "AFCON PAMOJA 2027 - Backend API (NestJS + PostgreSQL + PostGIS)",
+    "description": "MAVO AFRICA - Backend API (NestJS + PostgreSQL + PostGIS)",
     "author": "TANZATECH SOLUTIONS",
     "private": true,
     "license": "UNLICENSED",

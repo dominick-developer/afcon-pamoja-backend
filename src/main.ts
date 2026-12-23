@@ -39,7 +39,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || 3100;
   await app.listen(port, '0.0.0.0');
-  console.log(`🚀 AFCON PAMOJA API: http://localhost:${port}`);
+  console.log(`ðŸš€ MAVO AFRICA API: http://localhost:${port}`);
 }
 
 bootstrap().catch((err) => {

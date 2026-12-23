@@ -1,14 +1,14 @@
-﻿version: "3.9"
+version: "3.9"
 
 services:
   postgres:
     image: postgis/postgis:16-3.4
-    container_name: afcon-postgres
+    container_name: mavo-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: afcon_admin
-      POSTGRES_PASSWORD: afcon_dev_password_change_me
-      POSTGRES_DB: afcon_pamoja_dev
+      POSTGRES_USER: mavo_admin
+      POSTGRES_PASSWORD: MAVO_dev_password_change_me
+      POSTGRES_DB: mavo_africa_dev
       TZ: UTC
       PGTZ: UTC
     ports:
@@ -17,16 +17,16 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init-scripts:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U afcon_admin -d afcon_pamoja_dev"]
+      test: ["CMD-SHELL", "pg_isready -U mavo_admin -d mavo_africa_dev"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - afcon-network
+      - mavo-network
 
   redis:
     image: redis:7-alpine
-    container_name: afcon-redis
+    container_name: mavo-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
@@ -38,15 +38,15 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - afcon-network
+      - mavo-network
 
 volumes:
   postgres_data:
-    name: afcon_postgres_data
+    name: mavo_postgres_data
   redis_data:
-    name: afcon_redis_data
+    name: mavo_redis_data
 
 networks:
-  afcon-network:
-    name: afcon-network
+  mavo-network:
+    name: mavo-network
     driver: bridge

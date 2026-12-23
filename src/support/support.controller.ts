@@ -5,9 +5,9 @@ export class SupportController {
     @Get('contact')
     contact() {
         return {
-            email: 'support@afconpamoja.com',
+            email: 'support@MavoAfrica.com',
             phone: '+255 000 000 000',
-            hours: 'Mon–Fri, 09:00–17:00 EAT',
+            hours: 'Monâ€“Fri, 09:00â€“17:00 EAT',
             whatsapp: null,
         };
     }

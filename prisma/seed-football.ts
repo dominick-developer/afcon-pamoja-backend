@@ -29,7 +29,7 @@ function randomDate(start: Date, end: Date): Date {
 }
 
 export async function seedFootball() {
-  console.log('⚽ Seeding football (teams, players, tournament, fixtures)...');
+  console.log('âš½ Seeding football (teams, players, tournament, fixtures)...');
 
   const countries = await prisma.country.findMany();
   const countryMap = new Map(countries.map((c) => [c.isoCode, c.id]));
@@ -50,7 +50,7 @@ export async function seedFootball() {
       }));
     teamRecords.push(record);
   }
-  console.log(`  ✅ ${teamRecords.length} teams`);
+  console.log(`  âœ… ${teamRecords.length} teams`);
 
   // 2. Players (15 per team = 180)
   let playerCount = 0;
@@ -76,21 +76,21 @@ export async function seedFootball() {
       }
     }
   }
-  console.log(`  ✅ ${playerCount} players`);
+  console.log(`  âœ… ${playerCount} players`);
 
   // 3. Tournament
   const tournament =
-    (await prisma.tournament.findFirst({ where: { name: 'AFCON PAMOJA 2027' } })) ??
+    (await prisma.tournament.findFirst({ where: { name: 'MAVO AFRICA' } })) ??
     (await prisma.tournament.create({
       data: {
-        name: 'AFCON PAMOJA 2027',
-        season: '2027',
+        name: 'MAVO AFRICA',
+        season: '2026',
         status: 'SCHEDULED',
-        startDate: new Date('2027-06-01'),
-        endDate: new Date('2027-07-15'),
+        startDate: new Date('2026-06-01'),
+        endDate: new Date('2026-07-15'),
       },
     }));
-  console.log(`  ✅ Tournament: ${tournament.name}`);
+  console.log(`  âœ… Tournament: ${tournament.name}`);
 
   // 4. Tournament countries
   for (const iso of ['TZ', 'KE', 'UG']) {
@@ -106,7 +106,7 @@ export async function seedFootball() {
   // 5. Stages
   const stages = ['Group Stage', 'Quarter-finals', 'Semi-finals', 'Final'];
   const stageRecords: { id: string }[] = [];
-  const baseDate = new Date('2027-06-10T00:00:00Z');
+  const baseDate = new Date('2026-06-10T00:00:00Z');
   for (let i = 0; i < stages.length; i++) {
     // Kila stage inachukua siku 7
     const start = new Date(baseDate);
@@ -147,7 +147,7 @@ export async function seedFootball() {
     for (let j = i + 1; j < teamRecords.length; j++) {
       const home = teamRecords[i];
       const away = teamRecords[j];
-      const kickoff = randomDate(new Date('2027-06-10'), new Date('2027-07-10'));
+      const kickoff = randomDate(new Date('2026-06-10'), new Date('2026-07-10'));
       const existing = await prisma.match.findFirst({
         where: {
           tournamentId: tournament.id,
@@ -171,7 +171,7 @@ export async function seedFootball() {
       }
     }
   }
-  console.log(`  ✅ ${matchCount} fixtures (SCHEDULED)`);
+  console.log(`  âœ… ${matchCount} fixtures (SCHEDULED)`);
 
   // 8. Standings (0-0-0-0-0)
   let standingCount = 0;
@@ -192,5 +192,5 @@ export async function seedFootball() {
       standingCount++;
     }
   }
-  console.log(`  ✅ ${standingCount} standings (0-0-0-0-0)`);
+  console.log(`  âœ… ${standingCount} standings (0-0-0-0-0)`);
 }

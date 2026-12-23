@@ -1,5 +1,5 @@
 // ============================================================
-// AFCON PAMOJA 2027 â€” Prisma Schema
+// MAVO AFRICA Ã¢â‚¬â€ Prisma Schema
 // Sprint 1: Foundation Domains
 //   Domain 14: Currency & Localization
 //   Domain 1:  Identity & Access Management
@@ -17,7 +17,7 @@ datasource db {
 }
 
 // ============================================================
-// DOMAIN 14 â€” CURRENCY & LOCALIZATION
+// DOMAIN 14 Ã¢â‚¬â€ CURRENCY & LOCALIZATION
 // ============================================================
 
 model Currency {
@@ -72,7 +72,7 @@ model Translation {
 }
 
 // ============================================================
-// DOMAIN 1 â€” IDENTITY & ACCESS MANAGEMENT
+// DOMAIN 1 Ã¢â‚¬â€ IDENTITY & ACCESS MANAGEMENT
 // ============================================================
 
 model Country {
@@ -310,7 +310,7 @@ model UserRole {
 }
 
 // ============================================================
-// DOMAIN 13 â€” ADMINISTRATION & AUDITING
+// DOMAIN 13 Ã¢â‚¬â€ ADMINISTRATION & AUDITING
 // ============================================================
 
 model AdminUser {
@@ -414,7 +414,7 @@ model HomepageBanner {
 }
 
 // ============================================================
-// DOMAIN 15 â€” SYSTEM OPERATIONS (Foundation pieces)
+// DOMAIN 15 Ã¢â‚¬â€ SYSTEM OPERATIONS (Foundation pieces)
 // ============================================================
 
 model CountryPaymentMethod {
@@ -467,7 +467,7 @@ model SubscriptionPlan {
 }
 
 // ============================================================
-// DOMAIN 2 â€” FOOTBALL MANAGEMENT
+// DOMAIN 2 Ã¢â‚¬â€ FOOTBALL MANAGEMENT
 // Per Section 19 (Domain 2) and Section 9 (Football screens)
 // Note: Match states per Section 9: Scheduled, Live, Halftime,
 //       Finished, Postponed, Cancelled
@@ -767,7 +767,7 @@ model FootballSyncLog {
 }
 
 // ============================================================
-// DOMAIN 3 â€” TOURISM & GEOGRAPHICAL DATA
+// DOMAIN 3 Ã¢â‚¬â€ TOURISM & GEOGRAPHICAL DATA
 // Per Section 19 (Domain 3). Uses latitude/longitude; distance
 // queries via raw SQL on PostGIS (Section 19).
 // ============================================================
@@ -839,15 +839,15 @@ model Destination {
   locationId  String   @map("location_id") @db.Uuid
   categoryId  String?  @map("category_id") @db.Uuid
   name        String   @db.VarChar(200)
-  slug        String?  @unique @db.VarChar(200)           // ← MPYA
+  slug        String?  @unique @db.VarChar(200)           // â† MPYA
   description String?  @db.Text
   coverUrl    String?  @map("cover_url") @db.Text
   isFeatured  Boolean  @default(false) @map("is_featured")
   status      String   @default("active") @db.VarChar(20)
-  familyFriendly     Boolean  @default(false) @map("family_friendly")           // ← MPYA
-  verificationStatus String   @default("registered") @map("verification_status") @db.VarChar(30)  // ← MPYA
-  experienceTags     String[] @default([]) @map("experience_tags")             // ← MPYA
-  accessibilityInfo  Json     @default("{}") @map("accessibility_info")         // ← MPYA
+  familyFriendly     Boolean  @default(false) @map("family_friendly")           // â† MPYA
+  verificationStatus String   @default("registered") @map("verification_status") @db.VarChar(30)  // â† MPYA
+  experienceTags     String[] @default([]) @map("experience_tags")             // â† MPYA
+  accessibilityInfo  Json     @default("{}") @map("accessibility_info")         // â† MPYA
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -861,7 +861,7 @@ model Destination {
   @@index([locationId])
   @@index([categoryId])
   @@index([status])
-  @@index([verificationStatus])   // ← MPYA
+  @@index([verificationStatus])   // â† MPYA
   @@map("destinations")
 }
 model DestinationMedia {
@@ -921,7 +921,7 @@ model DestinationFavorite {
 }
 
 // ============================================================
-// DOMAIN 4 â€” BUSINESS MANAGEMENT
+// DOMAIN 4 Ã¢â‚¬â€ BUSINESS MANAGEMENT
 // Per Section 19 (Domain 4). Rule 4 (Section 21): business must
 // be approved before publishing public commercial listings.
 // ============================================================
@@ -933,7 +933,7 @@ model Business {
   name               String         @db.VarChar(200)
   registrationNumber String?        @unique @map("registration_number") @db.VarChar(100)
   status             BusinessStatus @default(PENDING)
-  providerType       ProviderType?  @map("provider_type")   // ← ONGEZA HII
+  providerType       ProviderType?  @map("provider_type")   // â† ONGEZA HII
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   owner                User                   @relation(fields: [ownerId], references: [id])
@@ -1118,7 +1118,7 @@ model BusinessReview {
 }
 
 // ============================================================
-// DOMAIN 5 â€” MARKETPLACE
+// DOMAIN 5 Ã¢â‚¬â€ MARKETPLACE
 // Per Section 19 (Domain 5), Section 21 rules 5, 6, 11
 // Note: One order belongs to one seller (Domain 5 note)
 // Financial values stored in minor units (BigInt) to avoid float errors
@@ -1305,7 +1305,7 @@ model OrderStatusHistory {
 }
 
 // ============================================================
-// DOMAIN 11 â€” SUBSCRIPTIONS, PAYMENTS & REVENUE
+// DOMAIN 11 Ã¢â‚¬â€ SUBSCRIPTIONS, PAYMENTS & REVENUE
 // Per Section 19 (Domain 11), Section 30, Section 34
 // Financial values in minor units (BigInt); original currency stored
 // ============================================================
@@ -1416,7 +1416,7 @@ model PaymentWebhookEvent {
 }
 
 // ============================================================
-// DOMAIN 6 â€” ACCOMMODATION & BOOKINGS
+// DOMAIN 6 Ã¢â‚¬â€ ACCOMMODATION & BOOKINGS
 // Per Section 19 (Domain 6), Rule 7 (Section 21)
 // Booking overlap prevention via transactional checks
 // ============================================================
@@ -1567,7 +1567,7 @@ model BookingStatusHistory {
 }
 
 // ============================================================
-// DOMAIN 7 â€” TRANSPORT
+// DOMAIN 7 Ã¢â‚¬â€ TRANSPORT
 // Per Section 19 (Domain 7)
 // ============================================================
 
@@ -1683,7 +1683,7 @@ model TransportRequestHistory {
 }
 
 // ============================================================
-// DOMAIN 8 â€” COMMUNITY
+// DOMAIN 8 Ã¢â‚¬â€ COMMUNITY
 // Per Section 19 (Domain 8), Section 35 (notifications), Section 42
 // ============================================================
 
@@ -1855,7 +1855,7 @@ model MatchPrediction {
 }
 
 // ============================================================
-// DOMAIN 9 â€” EVENTS
+// DOMAIN 9 Ã¢â‚¬â€ EVENTS
 // Per Section 19 (Domain 9)
 // ============================================================
 
@@ -1945,7 +1945,7 @@ model EventTicketingPartner {
 }
 
 // ============================================================
-// DOMAIN 10 â€” OPPORTUNITIES (minimal)
+// DOMAIN 10 Ã¢â‚¬â€ OPPORTUNITIES (minimal)
 // ============================================================
 model Opportunity {
   id          String    @id @default(uuid()) @db.Uuid
@@ -1964,7 +1964,7 @@ model Opportunity {
 }
 
 // ============================================================
-// DOMAIN 11 â€” ADVERTISEMENTS (minimal)
+// DOMAIN 11 Ã¢â‚¬â€ ADVERTISEMENTS (minimal)
 // ============================================================
 model Advertisement {
   id           String   @id @default(uuid()) @db.Uuid
@@ -1982,7 +1982,7 @@ model Advertisement {
 }
 
 // ============================================================
-// DOMAIN 12 â€” NOTIFICATION TEMPLATES (minimal)
+// DOMAIN 12 Ã¢â‚¬â€ NOTIFICATION TEMPLATES (minimal)
 // ============================================================
 model NotificationTemplate {
   id           String   @id @default(uuid()) @db.Uuid
@@ -1998,8 +1998,8 @@ model NotificationTemplate {
   @@map("notification_templates")
 }
 // ============================================================
-// DOMAIN 16 — TOURIST
-// Tourist account — separate from Fan, Business, Provider
+// DOMAIN 16 â€” TOURIST
+// Tourist account â€” separate from Fan, Business, Provider
 // ============================================================
 
 model TouristProfile {

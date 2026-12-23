@@ -17,7 +17,7 @@ export class HealthController {
 
     return {
       status: 'ok',
-      app: 'afcon-pamoja-backend',
+      app: 'mavo-africa-backend',
       version: '0.1.0',
       db,
       timestamp: new Date().toISOString(),

@@ -26,7 +26,7 @@ export class OtpService {
     if (apiKey) {
       this.resend = new Resend(apiKey);
     } else {
-      this.log.warn('RESEND_API_KEY not set — emails will be logged only');
+      this.log.warn('RESEND_API_KEY not set â€” emails will be logged only');
     }
   }
 
@@ -70,7 +70,7 @@ export class OtpService {
       },
     });
 
-    // ── Send via Resend (email) au log (SMS) ──
+    // â”€â”€ Send via Resend (email) au log (SMS) â”€â”€
     if (params.channel === 'EMAIL' && this.resend) {
       try {
         const from =
@@ -80,9 +80,9 @@ export class OtpService {
           'noreply@smartbizsenseapp.com';
         const purposeText = this.purposeLabel(params.purpose);
         const { error } = await this.resend.emails.send({
-          from: `AFCON PAMOJA <${from}>`,
+          from: `MAVO AFRICA <${from}>`,
           to: params.destination,
-          subject: `${purposeText} — AFCON PAMOJA 2027`,
+          subject: `${purposeText} â€” MAVO AFRICA`,
           html: `
             <!DOCTYPE html>
             <html>
@@ -94,9 +94,9 @@ export class OtpService {
                       <tr>
                         <td style="background:linear-gradient(135deg,#06245C 0%,#0E3B8C 100%);padding:28px 24px;text-align:center;">
                           <div style="display:inline-block;background:#FFC400;color:#06245C;font-weight:900;font-size:11px;letter-spacing:1.5px;padding:4px 12px;border-radius:20px;margin-bottom:10px;">
-                            KENYA • TANZANIA • UGANDA
+                            KENYA â€¢ TANZANIA â€¢ UGANDA
                           </div>
-                          <h1 style="color:#FFFFFF;font-size:24px;font-weight:900;margin:0;letter-spacing:0.5px;">AFCON PAMOJA 2027</h1>
+                          <h1 style="color:#FFFFFF;font-size:24px;font-weight:900;margin:0;letter-spacing:0.5px;">MAVO AFRICA</h1>
                           <p style="color:#B8C7E8;font-size:13px;margin:6px 0 0;">One Africa. Three Nations. One Experience.</p>
                         </td>
                       </tr>
@@ -118,7 +118,7 @@ export class OtpService {
                         <td style="background:#FAFBFF;border-top:1px solid #EAEEF7;padding:18px 24px;text-align:center;">
                           <p style="color:#8C96B0;font-size:11px;line-height:1.5;margin:0;">
                             If you didn't request this code, you can safely ignore this email.<br/>
-                            &copy; 2027 AFCON PAMOJA. All rights reserved.
+                            &copy; 2026 MAVO AFRICA. All rights reserved.
                           </p>
                         </td>
                       </tr>
@@ -133,18 +133,18 @@ export class OtpService {
 
         if (error) {
           this.log.error(`Resend error: ${error.message}`);
-          this.log.warn(`[DEV-OTP] ${params.purpose} → ${params.destination}: ${code}`);
+          this.log.warn(`[DEV-OTP] ${params.purpose} â†’ ${params.destination}: ${code}`);
         } else {
           this.log.log(`OTP email sent to ${params.destination} (${params.purpose})`);
         }
       } catch (e) {
         this.log.error(`Resend exception: ${e}`);
-        this.log.warn(`[DEV-OTP] ${params.purpose} → ${params.destination}: ${code}`);
+        this.log.warn(`[DEV-OTP] ${params.purpose} â†’ ${params.destination}: ${code}`);
       }
     } else {
-      // SMS au fallback — log only
+      // SMS au fallback â€” log only
       this.log.warn(
-        `[DEV-OTP] ${params.channel}/${params.purpose} → ${params.destination}: ${code}`,
+        `[DEV-OTP] ${params.channel}/${params.purpose} â†’ ${params.destination}: ${code}`,
       );
     }
 

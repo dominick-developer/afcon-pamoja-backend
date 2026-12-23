@@ -60,7 +60,7 @@ async function ensureBusinessUser(
 }
 
 export async function seedBusinesses() {
-  console.log('🏪 Seeding business users, businesses, profiles...');
+  console.log('ðŸª Seeding business users, businesses, profiles...');
 
   const countries = await prisma.country.findMany();
   const countryMap = new Map(countries.map((c) => [c.isoCode, c]));
@@ -78,9 +78,9 @@ export async function seedBusinesses() {
       }));
     catMap.set(name, record.id);
   }
-  console.log(`  ✅ ${catMap.size} business categories`);
+  console.log(`  âœ… ${catMap.size} business categories`);
 
-  // 2. Businesses (8 users × 2 = 16 per country → 48 total)
+  // 2. Businesses (8 users Ã— 2 = 16 per country â†’ 48 total)
   let bizCount = 0;
   let userCount = 0;
   let idx = 0;
@@ -91,7 +91,7 @@ export async function seedBusinesses() {
 
     for (let u = 0; u < 5; u++) {
       idx++;
-      const email = `seed-business-${idx}@afcon-seed.test`;
+      const email = `seed-business-${idx}@mavo-seed.test`;
       const fullName = `Seed Owner ${idx}`;
       const ownerId = await ensureBusinessUser(email, fullName, iso);
       userCount++;
@@ -156,6 +156,6 @@ export async function seedBusinesses() {
       }
     }
   }
-  console.log(`  ✅ ${userCount} business users`);
-  console.log(`  ✅ ${bizCount} businesses (status: PENDING)`);
+  console.log(`  âœ… ${userCount} business users`);
+  console.log(`  âœ… ${bizCount} businesses (status: PENDING)`);
 }
