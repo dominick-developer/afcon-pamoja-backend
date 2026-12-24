@@ -27,7 +27,69 @@ export class ProfilesService {
       notificationSettings: pref?.notificationSettings ?? {},
     };
   }
+  async fanRegistration(userId: string, dto: {
+    countryCode: string;
+    teamIds: string[];
+    displayName?: string;
+    interests?: string[];
+  }) {
+    const country = await this.prisma.country.findUnique({
+      where: { isoCode: dto.countryCode },
+    });
+    if (!country) throw new BadRequestException('Invalid country');
 
+    if (!dto.teamIds?.length) {
+      throw new BadRequestException('At least one team is required');
+    }
+    const teams = await this.prisma.team.findMany({
+      where: { id: { in: dto.teamIds }, verificationStatus: 'verified' },
+      select: { id: true },
+    });
+    const validIds = new Set(teams.map((t) => t.id));
+    const invalid = dto.teamIds.filter((id) => !validIds.has(id));
+    if (invalid.length) {
+      throw new BadRequestException(`Invalid or unverified team ids: ${invalid.join(', ')}`);
+    }
+
+    await this.prisma.userProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        fullName: dto.displayName ?? '',
+        displayName: dto.displayName,
+        countryId: country.id,
+      },
+      update: {
+        countryId: country.id,
+        ...(dto.displayName !== undefined && { displayName: dto.displayName }),
+      },
+    });
+
+    if (dto.interests) {
+      await this.prisma.userPreference.upsert({
+        where: { userId },
+        create: { userId, interests: dto.interests },
+        update: { interests: dto.interests },
+      });
+    }
+
+    await this.prisma.$transaction(
+      dto.teamIds.map((teamId) =>
+        this.prisma.teamFollow.upsert({
+          where: { userId_teamId: { userId, teamId } },
+          create: { userId, teamId },
+          update: {},
+        }),
+      ),
+    );
+
+    return {
+      countryCode: dto.countryCode,
+      teamIds: dto.teamIds,
+      displayName: dto.displayName ?? null,
+      interests: dto.interests ?? [],
+    };
+  }
   async updateFanPreferences(userId: string, dto: UpdateFanPreferencesDto) {
     if (dto.teamIds && dto.teamIds.length > 20) {
       throw new BadRequestException('Maximum 20 teams allowed');

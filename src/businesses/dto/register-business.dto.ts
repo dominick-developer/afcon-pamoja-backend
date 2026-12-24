@@ -56,6 +56,10 @@ export class RegisterBusinessDto {
   @IsOptional()
   @IsEnum(ProviderTypeDto)
   providerType?: ProviderTypeDto;
+
+  @IsOptional()
+  @IsString({ each: true })
+  categoryIds?: string[];
 }
 
 export class UpdateBusinessDto {

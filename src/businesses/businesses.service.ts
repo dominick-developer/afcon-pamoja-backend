@@ -253,32 +253,44 @@ export class BusinessesService {
     };
   }
 
-  async register(userId: string, dto: RegisterBusinessDto) {
-    const country = await this.prisma.country.findUnique({
-      where: { isoCode: dto.countryCode },
-    });
-    if (!country) throw new BadRequestException('Invalid country');
+async register(userId: string, dto: RegisterBusinessDto) {
+  const country = await this.prisma.country.findUnique({
+    where: { isoCode: dto.countryCode },
+  });
+  if (!country) throw new BadRequestException('Invalid country')
+  const business = await this.prisma.business.create({
+    data: {
+      ownerId: userId,
+      countryId: country.id,
+      name: dto.name,
+      registrationNumber: dto.registrationNumber,
+    },
+    include: { profile: true, verifications: true },
+  });
 
-    return this.prisma.business.create({
-      data: {
-        ownerId: userId,
-        countryId: country.id,
-        name: dto.name,
-        registrationNumber: dto.registrationNumber,
-        status: 'PENDING',
-        providerType: dto.providerType ?? null,
-        profile: {
-          create: {
-            description: dto.description,
-            phone: dto.phone,
-            email: dto.email,
-          },
-        },
-      },
-      include: { profile: true },
+  // Kama categoryIds zimetumwa — validate na link
+  if (dto.categoryIds?.length) {
+    const categories = await this.prisma.businessCategory.findMany({
+      where: { id: { in: dto.categoryIds } },
+      select: { id: true },
+    });
+    const valid = new Set(categories.map((c) => c.id));
+    const invalid = dto.categoryIds.filter((id) => !valid.has(id));
+    if (invalid.length) {
+      throw new BadRequestException(
+        `Invalid category ids: ${invalid.join(', ')}`,
+      );
+    }
+    await this.prisma.businessCategoryLink.createMany({
+      data: dto.categoryIds.map((categoryId) => ({
+        businessId: business.id,
+        categoryId,
+      })),
     });
   }
 
+  return this.getMine(userId); // au return business
+}
   async getMine(userId: string) {
     return this.prisma.business.findMany({
       where: { ownerId: userId },

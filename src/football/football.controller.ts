@@ -40,7 +40,13 @@ export class FootballController {
   }
 
   @Public() @Get('teams')
-  listTeams() { return this.football.listTeams(); }
+  listTeams(
+    @Query('search') search?: string,
+    @Query('countryId') countryId?: string,
+    @Query('teamType') teamType?: string,
+  ) {
+    return this.football.listTeams({ search, countryId, teamType });
+  }
 
   @Public() @Get('teams/:id')
   getTeam(@Param('id') id: string) { return this.football.getTeam(id); }
