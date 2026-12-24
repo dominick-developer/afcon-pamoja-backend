@@ -6,9 +6,17 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class UpdateFanPreferencesDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(150)
+  displayName?: string;
+
   @IsOptional()
   @IsIn(['sw', 'en', 'fr', 'ar'])
   language?: string;
