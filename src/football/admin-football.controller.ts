@@ -20,7 +20,23 @@ export class AdminFootballController {
     createTeam(@CurrentUser() u: AuthUser, @Body() dto: CreateTeamDto) {
         return this.service.createTeam(u.id, dto);
     }
-
+    @Get('teams')
+    @Roles('data_operator', 'data_verifier', 'football_editor', 'country_admin', 'super_admin')
+    listTeams(
+        @Query('search') search?: string,
+        @Query('teamType') teamType?: string,
+        @Query('verificationStatus') verificationStatus?: string,
+    ) {
+        return this.service.listAdminTeams({ search, teamType, verificationStatus });
+    } @Get('matches')
+    @Roles('data_operator', 'data_verifier', 'football_editor', 'country_admin', 'super_admin')
+    listMatches(
+        @Query('status') status?: string,
+        @Query('dataStatus') dataStatus?: string,
+        @Query('tournamentId') tournamentId?: string,
+    ) {
+        return this.service.listAdminMatches({ status, dataStatus, tournamentId });
+    }
     @Patch('teams/:id')
     @Roles('data_operator', 'football_editor', 'country_admin', 'super_admin')
     updateTeam(@Param('id') id: string, @Body() dto: UpdateTeamDto) {

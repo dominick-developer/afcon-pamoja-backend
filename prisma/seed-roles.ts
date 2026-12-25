@@ -7,6 +7,8 @@ const ROLES = [
   { name: 'data_operator', description: 'Enters football data (fixtures, scores, events) — cannot approve own work' },
   { name: 'data_verifier', description: 'Verifies/approves football data submitted by operators' },
   { name: 'football_editor', description: 'Editorial decisions on football content and match announcements' },
+  { name: 'media_partner_editor', description: 'Media partner — submits news articles' },
+  { name: 'team_representative', description: 'Team rep — manages team profile (Phase 7)' },
 ];
 
 export async function seedRoles() {

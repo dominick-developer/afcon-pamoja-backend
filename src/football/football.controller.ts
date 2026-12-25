@@ -19,10 +19,14 @@ export class FootballController {
   listMatches(
     @Query('status') status?: string,
     @Query('tournamentId') tournamentId?: string,
+    @Query('seasonId') seasonId?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('teamId') teamId?: string,
   ) {
-    return this.football.listMatches({ status, tournamentId, from, to });
+    return this.football.listMatches({
+      status, tournamentId, seasonId, from, to, teamId,
+    });
   }
 
   @Public() @Get('matches/:id')
@@ -50,7 +54,10 @@ export class FootballController {
 
   @Public() @Get('teams/:id')
   getTeam(@Param('id') id: string) { return this.football.getTeam(id); }
-
+  @Public() @Get('teams/:id/announcements')
+  getTeamAnnouncements(@Param('id') id: string) {
+    return this.football.getTeamAnnouncements(id);
+  }
   @Public() @Get('players')
   listPlayers(@Query('teamId') teamId?: string) { return this.football.listPlayers(teamId); }
 

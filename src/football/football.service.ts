@@ -25,33 +25,39 @@ export class FootballService {
     if (!t) throw new NotFoundException('Tournament not found');
     return t;
   }
-
-  async listMatches(query: {
-    status?: string; tournamentId?: string; seasonId?: string;
-    from?: string; to?: string;
-  }) {
-    const where: any = { dataStatus: 'PUBLISHED' };
-    if (query.status) where.status = query.status;
-    if (query.tournamentId) where.tournamentId = query.tournamentId;
-    if (query.seasonId) where.seasonId = query.seasonId;
-    if (query.from || query.to) {
-      where.kickoffAt = {};
-      if (query.from) where.kickoffAt.gte = new Date(query.from);
-      if (query.to) where.kickoffAt.lte = new Date(query.to);
-    }
-    return this.prisma.match.findMany({
-      where,
-      include: {
-        homeTeam: { select: { id: true, name: true, code: true, logoUrl: true } },
-        awayTeam: { select: { id: true, name: true, code: true, logoUrl: true } },
-        tournament: { select: { id: true, name: true } },
-        season: { select: { id: true, name: true } },
-        score: true,
-        venue: { select: { id: true, name: true, city: true } },
-      },
-      orderBy: { kickoffAt: 'asc' },
-    });
+async listMatches(query: {
+  status?: string; tournamentId?: string; seasonId?: string;
+  from?: string; to?: string; teamId?: string;
+}) {
+  const where: any = { dataStatus: 'PUBLISHED' };
+  if (query.status) where.status = query.status;
+  if (query.tournamentId) where.tournamentId = query.tournamentId;
+  if (query.seasonId) where.seasonId = query.seasonId;
+  if (query.from || query.to) {
+    where.kickoffAt = {};
+    if (query.from) where.kickoffAt.gte = new Date(query.from);
+    if (query.to) where.kickoffAt.lte = new Date(query.to);
   }
+  // ── NEW: teamId filter ──
+  if (query.teamId) {
+    where.OR = [
+      { homeTeamId: query.teamId },
+      { awayTeamId: query.teamId },
+    ];
+  }
+  return this.prisma.match.findMany({
+    where,
+    include: {
+      homeTeam: { select: { id: true, name: true, code: true, logoUrl: true } },
+      awayTeam: { select: { id: true, name: true, code: true, logoUrl: true } },
+      tournament: { select: { id: true, name: true } },
+      season: { select: { id: true, name: true } },
+      score: true,
+      venue: { select: { id: true, name: true, city: true } },
+    },
+    orderBy: { kickoffAt: 'asc' },
+  });
+}
   async getMatch(id: string) {
     const m = await this.prisma.match.findUnique({
       where: { id },
@@ -121,12 +127,28 @@ async listTeams(query?: { search?: string; countryId?: string; teamType?: string
       include: {
         country: { select: { id: true, isoCode: true, name: true } },
         _count: { select: { followers: true, players: true } },
+        announcements: {
+          where: { status: 'published' },
+          orderBy: { publishedAt: 'desc' },
+          take: 5,
+          select: {
+            id: true, title: true, body: true, coverUrl: true, publishedAt: true,
+          },
+        },
       },
     });
     if (!t) throw new NotFoundException('Team not found');
     return t;
   }
-
+  async getTeamAnnouncements(teamId: string) {
+    const team = await this.prisma.team.findUnique({ where: { id: teamId } });
+    if (!team) throw new NotFoundException('Team not found');
+    return this.prisma.teamAnnouncement.findMany({
+      where: { teamId, status: 'published' },
+      orderBy: { publishedAt: 'desc' },
+      take: 50,
+    });
+  }
   async listPlayers(teamId?: string) {
     return this.prisma.player.findMany({
       where: teamId ? { teamId } : {},

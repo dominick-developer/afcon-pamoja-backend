@@ -5,8 +5,10 @@ import { AdminFootballController } from './admin-football.controller';
 import { AdminFootballService } from './admin-football.service';
 import { DataSourcesController } from './data-sources.controller';
 import { DataSourcesService } from './data-sources.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
+  imports: [NotificationsModule],
   controllers: [
     FootballController,
     AdminFootballController,

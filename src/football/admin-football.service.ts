@@ -8,10 +8,14 @@ import {
     UpdateMatchEventDto, UpdateMatchMetaDto, UpdateMatchStatusDto,
     UpdateScoreDto, UpdateTeamDto, VerifyTeamDto,
 } from './dto/admin-football.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AdminFootballService {
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly notifications: NotificationsService,
+    ) { }
 
     private toJson(v: any): Prisma.InputJsonValue {
         return JSON.parse(JSON.stringify(v ?? null));
@@ -68,6 +72,50 @@ export class AdminFootballService {
                 verificationStatus: dto.status,
                 verifiedAt: dto.status === 'verified' ? new Date() : null,
                 verifiedBy: dto.status === 'verified' ? verifierId : null,
+            },
+        });
+    }
+
+    // ══════════════ ADMIN LIST ══════════════
+
+    async listAdminTeams(query?: {
+        search?: string; teamType?: string; verificationStatus?: string;
+    }) {
+        const where: any = {};
+        if (query?.teamType) where.teamType = query.teamType;
+        if (query?.verificationStatus) where.verificationStatus = query.verificationStatus;
+        if (query?.search) {
+            where.OR = [
+                { name: { contains: query.search, mode: 'insensitive' } },
+                { code: { contains: query.search, mode: 'insensitive' } },
+            ];
+        }
+        return this.prisma.team.findMany({
+            where,
+            orderBy: { name: 'asc' },
+            include: {
+                country: { select: { id: true, isoCode: true, name: true } },
+                _count: { select: { followers: true, players: true } },
+            },
+        });
+    }
+
+    async listAdminMatches(query?: {
+        status?: string; dataStatus?: string; tournamentId?: string;
+    }) {
+        const where: any = {};
+        if (query?.status) where.status = query.status;
+        if (query?.dataStatus) where.dataStatus = query.dataStatus;
+        if (query?.tournamentId) where.tournamentId = query.tournamentId;
+        return this.prisma.match.findMany({
+            where,
+            orderBy: { kickoffAt: 'desc' },
+            take: 200,
+            include: {
+                homeTeam: { select: { id: true, name: true, code: true } },
+                awayTeam: { select: { id: true, name: true, code: true } },
+                tournament: { select: { id: true, name: true } },
+                score: true,
             },
         });
     }
@@ -327,6 +375,9 @@ export class AdminFootballService {
                     where: { id: entityId },
                     data: { status: nv.status, lastUpdatedAt: new Date() },
                 });
+                if (nv.status === 'FINISHED') {
+                    await this.notifications.notifyMatchFinished(entityId);
+                }
             }
             return;
         }
@@ -346,6 +397,24 @@ export class AdminFootballService {
                     dataStatus: MatchDataStatus.PUBLISHED,
                 },
             });
+
+            if (nv.eventType === 'GOAL' || nv.eventType === 'OWN_GOAL') {
+                const match = await this.prisma.match.findUnique({ where: { id: nv.matchId } });
+                if (match) {
+                    const scoringTeamId =
+                        nv.eventType === 'GOAL'
+                            ? nv.teamId
+                            : nv.teamId === match.homeTeamId
+                                ? match.awayTeamId
+                                : match.homeTeamId;
+                    await this.notifications.notifyMatchGoal({
+                        matchId: nv.matchId,
+                        scoringTeamId,
+                        minute: nv.minute,
+                        eventType: nv.eventType,
+                    });
+                }
+            }
             return;
         }
 

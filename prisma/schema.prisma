@@ -129,6 +129,10 @@ model User {
   adminUser        AdminUser?
   posts            Post[]
   comments         Comment[]         @relation("CommentAuthor")
+  notifications    Notification[]
+  teamRepresentatives      TeamRepresentative[]
+  submittedAnnouncements   TeamAnnouncement[] @relation("AnnouncementSubmittedBy")
+  reviewedAnnouncements    TeamAnnouncement[] @relation("AnnouncementReviewedBy")
 
   teamFollows        TeamFollow[]
   playerFollows      PlayerFollow[]
@@ -142,6 +146,10 @@ model User {
   MatchPrediction    MatchPrediction[]
   TourGuide          TourGuide?
   touristProfile     TouristProfile?
+  partnerId          String?       @map("partner_id") @db.Uuid
+  partner            MediaPartner? @relation(fields: [partnerId], references: [id])
+  submittedArticles  NewsArticle[] @relation("ArticleSubmittedBy")
+  reviewedArticles   NewsArticle[] @relation("ArticleReviewedBy")
 
   @@index([status, deletedAt])
   @@map("users")
@@ -555,6 +563,12 @@ model Team {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   teamType           TeamType @default(CLUB) @map("team_type")
   verificationStatus String   @default("pending") @map("verification_status") @db.VarChar(20)
+  description    String?  @db.Text
+  websiteUrl     String?  @map("website_url") @db.Text
+  socialLinks    Json?    @map("social_links")
+  // relations:
+  representatives TeamRepresentative[]
+  announcements   TeamAnnouncement[]
   verifiedAt         DateTime? @map("verified_at") @db.Timestamptz(6)
   verifiedBy         String?   @map("verified_by") @db.Uuid
 
@@ -758,6 +772,7 @@ model MatchReminder {
   matchId    String   @map("match_id") @db.Uuid
   reminderAt DateTime @map("reminder_at") @db.Timestamptz(6)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  firedAt DateTime? @map("fired_at") @db.Timestamptz(6)
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
@@ -2160,6 +2175,60 @@ model TouristTravelPlan {
   @@map("tourist_travel_plans")
 }
 
+// ============================================================
+// DOMAIN — NEWS & MEDIA PARTNERS (MAVO FAN MVP)
+// ============================================================
+
+model MediaPartner {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(150)
+  slug         String   @unique @db.VarChar(100)
+  logoUrl      String?  @map("logo_url") @db.Text
+  websiteUrl   String?  @map("website_url") @db.Text
+  contactEmail String?  @map("contact_email") @db.VarChar(255)
+  status       String   @default("pending") @db.VarChar(20) // pending | active | suspended
+  contractRef  String?  @map("contract_ref") @db.VarChar(150)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  articles NewsArticle[]
+  users    User[]
+
+  @@index([status])
+  @@map("media_partners")
+}
+
+model NewsArticle {
+  id              String    @id @default(uuid()) @db.Uuid
+  partnerId       String?   @map("partner_id") @db.Uuid
+  title           String    @db.VarChar(255)
+  slug            String    @unique @db.VarChar(255)
+  summary         String?   @db.Text
+  body            String    @db.Text
+  coverUrl        String?   @map("cover_url") @db.Text
+  category        String?   @db.VarChar(50) // football | community | business | event
+  tags            String[]  @default([])
+  sourceUrl       String?   @map("source_url") @db.Text
+  attribution     String    @db.VarChar(255) // "Original: <partner name>" au "MAVO Editorial"
+  status          String    @default("pending") @db.VarChar(20) // pending | approved | published | rejected
+  submittedBy     String?   @map("submitted_by") @db.Uuid
+  reviewedBy      String?   @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  partner         MediaPartner? @relation(fields: [partnerId], references: [id])
+  submittedByUser User?         @relation("ArticleSubmittedBy", fields: [submittedBy], references: [id])
+  reviewedByUser  User?         @relation("ArticleReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([partnerId])
+  @@index([category])
+  @@map("news_articles")
+}
+
 model TouristTravelPlanDestination {
   id            String  @id @default(uuid()) @db.Uuid
   travelPlanId  String  @map("travel_plan_id") @db.Uuid
@@ -2187,4 +2256,76 @@ model TouristSavedItem {
   @@unique([touristId, itemType, itemId])
   @@index([touristId])
   @@map("tourist_saved_items")
+}
+
+// ============================================================
+// NOTIFICATIONS (MAVO FAN — FR-14)
+// ============================================================
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  type      String    @db.VarChar(50) // MATCH_REMINDER | MATCH_GOAL | MATCH_FINISHED | COMMUNITY | NEWS
+  title     String    @db.VarChar(255)
+  body      String    @db.Text
+  deepLink  String?   @map("deep_link") @db.VarChar(255)
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+// ============================================================
+// DOMAIN — TEAM REPRESENTATIVES (MAVO FAN — FR-04, Section 3.5)
+// ============================================================
+
+model TeamRepresentative {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  teamId          String    @map("team_id") @db.Uuid
+  role            String    @db.VarChar(30) // owner | editor | analyst
+  status          String    @default("pending") @db.VarChar(20) // pending | active | rejected | suspended | revoked
+  approvedBy      String?   @map("approved_by") @db.Uuid
+  approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  invitedBy       String?   @map("invited_by") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team   Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, teamId])
+  @@index([teamId, status])
+  @@index([status])
+  @@map("team_representatives")
+}
+
+model TeamAnnouncement {
+  id              String    @id @default(uuid()) @db.Uuid
+  teamId          String    @map("team_id") @db.Uuid
+  title           String    @db.VarChar(255)
+  body            String    @db.Text
+  coverUrl        String?   @map("cover_url") @db.Text
+  status          String    @default("pending") @db.VarChar(20) // pending | published | rejected
+  submittedBy     String    @map("submitted_by") @db.Uuid
+  reviewedBy      String?   @map("reviewed_by") @db.Uuid
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  rejectionReason String?   @map("rejection_reason") @db.Text
+  publishedAt     DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team            Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  submittedByUser User @relation("AnnouncementSubmittedBy", fields: [submittedBy], references: [id])
+  reviewedByUser  User? @relation("AnnouncementReviewedBy", fields: [reviewedBy], references: [id])
+
+  @@index([teamId, status, publishedAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("team_announcements")
 }

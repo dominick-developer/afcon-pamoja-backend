@@ -6,8 +6,12 @@ import { ProfilesModule } from './profiles/profiles.module';
 import configuration from './config/configuration';
 import { validateEnv } from './config/validation';
 import { PrismaModule } from './database';
+import { NewsModule } from './news/news.module';
 import { LocationsModule } from './locations/locations.module';
 import { TouristModule } from './tourist/tourist.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { TeamsModule } from './teams/teams.module';
+import { NotificationsModule } from './notifications/notifications.module';
 // Core
 import { HealthModule } from './health/health.module';
 import { AuthenticationModule } from './authentication/authentication.module';
@@ -89,6 +93,10 @@ import { SupportModule } from './support/support.module';
     MarketingModule,
     AnalyticsModule,
     SupportModule,
+    NewsModule,
+    NotificationsModule,
+    ScheduleModule,
+    TeamsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
