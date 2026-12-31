@@ -42,7 +42,7 @@ export class AdminService {
     // Revenue by currency (per Section G, never mix currencies)
     const revenueByCurrency = await this.prisma.paymentTransaction.groupBy({
       by: ['currencyCode'],
-      where: { status: 'SUCCESS' },
+      where: { status: 'PAID' },
       _sum: { amountMinor: true },
       _count: true,
     });
@@ -67,7 +67,7 @@ export class AdminService {
       moderation: { pending: moderationPending },
       revenueByCurrency: revenueByCurrency.map((r) => ({
         currency: r.currencyCode,
-        totalMinor: String(r._sum.amountMinor ?? 0n),
+        totalMinor: String(r._sum?.amountMinor ?? 0n),
         transactionCount: r._count,
       })),
       countries: countryStats.map((c) => ({

@@ -123,7 +123,7 @@ export class AdminOverviewService {
         { label: 'Orders', value: orders },
         ...revenueByCurrency.map((r) => ({
           label: `Revenue (${r.currencyCode})`,
-          value: `${(Number(r._sum.totalMinor ?? 0) / 100).toLocaleString()}`,
+          value: `${(Number(r._sum?.totalMinor ?? 0) / 100).toLocaleString()}`,
         })),
       ],
       columns: ['Order #', 'Buyer', 'Seller', 'Total'],
@@ -366,12 +366,12 @@ export class AdminOverviewService {
       orderBy: { createdAt: 'desc' },
       take: 30,
     });
-    const success = revenueByCurrency.filter((r) => r.status === 'SUCCESS');
+    const success = revenueByCurrency.filter((r) => r.status === 'PAID');
     return {
       module: 'payments',
       stats: success.map((r) => ({
         label: `Revenue (${r.currencyCode})`,
-        value: `${(Number(r._sum.amountMinor ?? 0) / 100).toLocaleString()} (${r._count})`,
+        value: `${(Number(r._sum?.amountMinor ?? 0) / 100).toLocaleString()} (${r._count})`,
       })),
       columns: ['Provider Ref', 'Amount', 'Status', 'Purpose', 'Date'],
       items: recent.map((t) => ({

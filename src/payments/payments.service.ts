@@ -28,7 +28,7 @@ export class PaymentsService {
 
     // Idempotency: if a PENDING/SUCCESS tx already exists for this reference, return it
     const existing = await this.prisma.paymentTransaction.findFirst({
-      where: { referenceId: input.referenceId, status: { in: ['PENDING', 'SUCCESS'] } },
+      where: { referenceId: input.referenceId, status: { in: ['PENDING', 'PAID'] } },
       orderBy: { createdAt: 'desc' },
     });
     if (existing) {
@@ -79,7 +79,7 @@ export class PaymentsService {
   async simulateMockPaymentSuccess(paymentId: string) {
     const tx = await this.prisma.paymentTransaction.findUnique({ where: { id: paymentId } });
     if (!tx) throw new NotFoundException('Transaction not found');
-    if (tx.status === 'SUCCESS') {
+    if (tx.status === 'PAID') {
       return { alreadyProcessed: true, transactionId: tx.id };
     }
 
@@ -113,7 +113,7 @@ export class PaymentsService {
     await this.prisma.$transaction(async (tx) => {
       const payment = await tx.paymentTransaction.findUnique({ where: { id: paymentTxId } });
       if (!payment) throw new NotFoundException('Payment not found');
-      if (payment.status === 'SUCCESS') {
+      if (payment.status === 'PAID') {
         this.logger.log(`Payment ${payment.id} already SUCCESS — idempotent skip`);
         return;
       }
@@ -121,7 +121,7 @@ export class PaymentsService {
       // Mark payment
       await tx.paymentTransaction.update({
         where: { id: payment.id },
-        data: { status: 'SUCCESS', paidAt },
+        data: { status: 'PAID', paidAt },
       });
 
       // If subscription invoice → activate

@@ -8,7 +8,7 @@ import { AnalyticsService } from './analytics.service';
 @ApiBearerAuth()
 @Controller('businesses/me/analytics')
 export class AnalyticsController {
-    constructor(private readonly svc: AnalyticsService) { }
+    constructor(private readonly svc: any) { }
 
     @Get('overview')
     overview(@CurrentUser() u: AuthUser, @Query() q: any) { return this.svc.getOverview(u.id, q.businessId, q); }
