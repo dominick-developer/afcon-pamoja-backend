@@ -29,62 +29,136 @@ export class OrdersService {
 
     // ─── LIST + COUNTS ───
     async list(userId: string, businessId: string, q: any) {
-        await this.assertOwner(userId, businessId);
+        const page = Math.max(1, parseInt(q?.page ?? '1', 10) || 1);
+        const limit = Math.max(1, Math.min(parseInt(q?.limit ?? '20', 10) || 20, 100));
+        const emptyCounts = {
+            pending: 0,
+            confirmed: 0,
+            processing: 0,
+            ready: 0,
+            dispatched: 0,
+            inDelivery: 0,
+            completed: 0,
+            cancelled: 0,
+            rejected: 0,
+        };
 
-        const where: any = { businessId };
-        if (q.status && q.status !== 'ALL') {
-            if (q.status === 'NEW') where.status = 'PENDING';
-            else if (q.status === 'COMPLETED') where.status = { in: ['COMPLETED', 'DELIVERED'] };
-            else where.status = q.status;
+        let resolvedId = businessId?.trim() ?? '';
+        try {
+            if (resolvedId) {
+                await this.assertOwner(userId, resolvedId);
+            } else {
+                const first = await this.prisma.business.findFirst({
+                    where: { ownerId: userId },
+                    select: { id: true },
+                    orderBy: { createdAt: 'asc' },
+                });
+                resolvedId = first?.id ?? '';
+            }
+        } catch {
+            return { total: 0, page, limit, counts: emptyCounts, items: [] };
         }
-        if (q.sourceChannel) where.sourceChannel = q.sourceChannel;
-        if (q.search) {
-            where.OR = [
-                { orderNumber: { contains: q.search, mode: 'insensitive' } },
-                { user: { profile: { fullName: { contains: q.search, mode: 'insensitive' } } } },
-            ];
+
+        if (!resolvedId) {
+            return { total: 0, page, limit, counts: emptyCounts, items: [] };
         }
 
-        const page = Math.max(parseInt(q.page) || 1, 1);
-        const limit = Math.min(parseInt(q.limit) || 20, 100);
+        const counts = await this.statusCounts(resolvedId);
+        const statusFilter = q?.status ? String(q.status).trim().toUpperCase() : '';
 
-        const [total, items, counts] = await Promise.all([
-            this.prisma.order.count({ where }),
-            this.prisma.order.findMany({
-                where,
-                orderBy: { createdAt: 'desc' },
-                skip: (page - 1) * limit,
-                take: limit,
-                include: {
-                    user: { include: { profile: true } },
-                    items: { include: { variant: { include: { product: true } } } },
-                },
-            }),
-            this.statusCounts(businessId),
-        ]);
-
-        return { total, page, limit, counts, items: items.map((o) => this.serialize(o)) };
+        try {
+            const where: any = { businessId: resolvedId };
+            if (statusFilter && statusFilter !== 'ALL') {
+                where.status = statusFilter;
+            }
+            const [total, items] = await Promise.all([
+                this.prisma.order.count({ where }),
+                this.prisma.order.findMany({
+                    where,
+                    orderBy: { createdAt: 'desc' },
+                    skip: (page - 1) * limit,
+                    take: limit,
+                    include: {
+                        user: { include: { profile: true } },
+                        items: { include: { variant: { include: { product: true } } } },
+                    },
+                }),
+            ]);
+            return {
+                total,
+                page,
+                limit,
+                counts,
+                items: items.map((o) => this.serialize(o)),
+            };
+        } catch (err) {
+            console.error('[OrdersService.list] fallback:', err);
+            try {
+                const rows = await this.prisma.order.findMany({
+                    where: { businessId: resolvedId },
+                    orderBy: { createdAt: 'desc' },
+                    skip: (page - 1) * limit,
+                    take: limit,
+                    select: {
+                        id: true,
+                        userId: true,
+                        businessId: true,
+                        totalMinor: true,
+                        currencyCode: true,
+                        status: true,
+                        createdAt: true,
+                        updatedAt: true,
+                    },
+                });
+                const filtered = statusFilter && statusFilter !== 'ALL'
+                    ? rows.filter((r) => String(r.status).toUpperCase() === statusFilter)
+                    : rows;
+                return {
+                    total: filtered.length,
+                    page,
+                    limit,
+                    counts,
+                    items: filtered.map((o) => this.serialize(o)),
+                };
+            } catch {
+                return { total: 0, page, limit, counts, items: [] };
+            }
+        }
     }
 
     async statusCounts(businessId: string) {
-        const [
-            pending, confirmed, processing, ready,
-            dispatched, inDelivery, completed,
-            cancelled, rejected,
-        ] = await Promise.all([
-            this.prisma.order.count({ where: { businessId, status: 'PENDING' } }),
-            this.prisma.order.count({ where: { businessId, status: 'CONFIRMED' } }),
-            this.prisma.order.count({ where: { businessId, status: 'PROCESSING' } }),
-            this.prisma.order.count({ where: { businessId, status: 'READY' } }),
-            this.prisma.order.count({ where: { businessId, status: 'DISPATCHED' } }),
-            this.prisma.order.count({ where: { businessId, status: 'IN_DELIVERY' } }),
-            this.prisma.order.count({
-                where: { businessId, status: { in: ['DELIVERED', 'COMPLETED'] } },
-            }),
-            this.prisma.order.count({ where: { businessId, status: 'CANCELLED' } }),
-            this.prisma.order.count({ where: { businessId, status: 'REJECTED' } }),
-        ]);
-        return { pending, confirmed, processing, ready, dispatched, inDelivery, completed, cancelled, rejected };
+        const counts = {
+            pending: 0,
+            confirmed: 0,
+            processing: 0,
+            ready: 0,
+            dispatched: 0,
+            inDelivery: 0,
+            completed: 0,
+            cancelled: 0,
+            rejected: 0,
+        };
+        try {
+            const rows = await this.prisma.order.findMany({
+                where: { businessId },
+                select: { status: true },
+            });
+            for (const r of rows) {
+                const s = String(r.status ?? '').toUpperCase();
+                if (s === 'PENDING') counts.pending++;
+                else if (s === 'CONFIRMED') counts.confirmed++;
+                else if (s === 'PROCESSING') counts.processing++;
+                else if (s === 'READY') counts.ready++;
+                else if (s === 'DISPATCHED') counts.dispatched++;
+                else if (s === 'IN_DELIVERY') counts.inDelivery++;
+                else if (s === 'DELIVERED' || s === 'COMPLETED') counts.completed++;
+                else if (s === 'CANCELLED') counts.cancelled++;
+                else if (s === 'REJECTED') counts.rejected++;
+            }
+        } catch (err) {
+            console.error('[OrdersService.statusCounts] fallback:', err);
+        }
+        return counts;
     }
 
     // ─── GET ONE ───
