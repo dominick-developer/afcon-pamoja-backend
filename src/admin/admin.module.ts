@@ -1,3 +1,4 @@
+import { BusinessesModule } from '../businesses/businesses.module';
 import { Module } from '@nestjs/common';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
@@ -7,6 +8,7 @@ import { AdminAnalyticsController } from './admin-analytics.controller';
 import { AdminAnalyticsService } from './admin-analytics.service';
 
 @Module({
+  imports: [BusinessesModule],
   controllers: [
     AdminController,
     SeedController,
