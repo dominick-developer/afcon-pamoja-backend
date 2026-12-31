@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Inject,  Body, Controller, Delete, Get, Param, Post, Query  } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
@@ -8,7 +8,7 @@ import { AnalyticsService } from './analytics.service';
 @ApiBearerAuth()
 @Controller('businesses/me/analytics')
 export class AnalyticsController {
-    constructor(private readonly svc: any) { }
+    constructor(@Inject(AnalyticsService) private readonly svc: any) { }
 
     @Get('overview')
     overview(@CurrentUser() u: AuthUser, @Query() q: any) { return this.svc.getOverview(u.id, q.businessId, q); }

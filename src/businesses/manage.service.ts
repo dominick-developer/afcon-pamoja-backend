@@ -1,10 +1,10 @@
 // @ts-nocheck
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject,  BadRequestException, ForbiddenException, Injectable, NotFoundException  } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 
 @Injectable()
 export class BusinessManageService {
-    constructor(private readonly prisma: any) { }
+    constructor(@Inject(PrismaService) private readonly prisma: any) { }
 
     async assertOwner(userId: string, businessId: string) {
         const biz = await this.prisma.business.findUnique({ where: { id: businessId } });

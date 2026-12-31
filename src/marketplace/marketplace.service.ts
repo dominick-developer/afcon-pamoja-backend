@@ -1,16 +1,16 @@
 // @ts-nocheck
-import {
+import { Inject, 
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
+ } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { CreateOrderDto, CreateProductDto } from './dto/marketplace.dto';
 
 @Injectable()
 export class MarketplaceService {
-  constructor(private readonly prisma: any) { }
+  constructor(@Inject(PrismaService) private readonly prisma: any) { }
 
   // ============ PUBLIC ============
 

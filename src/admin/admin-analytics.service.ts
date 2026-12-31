@@ -1,12 +1,12 @@
 // @ts-nocheck
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Inject,  Injectable, NotFoundException, BadRequestException  } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { BusinessesService } from '../businesses/businesses.service';
 
 @Injectable()
 export class AnalyticsService {
     constructor(
-        private readonly prisma: any,
+        @Inject(PrismaService) private readonly prisma: any,
         private readonly businesses: BusinessesService,
     ) { }
 
