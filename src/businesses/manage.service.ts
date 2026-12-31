@@ -465,17 +465,7 @@ export class BusinessManageService {
 
     // ─── Preview + QR ───
     async preview(userId: string, businessId: string) {
-        await this.assertOwner(userId, businessId);
-        const biz = await this.prisma.business.findUnique({
-            where: { id: businessId },
-            include: {
-                profile: true, country: true, categoryLinks: { include: { category: true } },
-                locations: { include: { location: true }, where: { isPrimary: true } },
-                hours: { orderBy: { dayOfWeek: 'asc' } },
-                media: { where: { isPublic: undefined as any }, orderBy: [{ isCover: 'desc' }, { sortOrder: 'asc' }], take: 20 },
-            },
-        });
-        return biz;
+        return this.getProfile(userId, businessId);
     }
 
     async qr(userId: string, businessId: string) {
