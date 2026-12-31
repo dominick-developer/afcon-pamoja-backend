@@ -22,7 +22,7 @@
         "prisma:seed": "ts-node prisma/seed.ts",
         "prisma:studio": "prisma studio",
         "db:reset": "prisma migrate reset --force",
-        "start:prod": "npx prisma db push --skip-generate && node dist/src/main"
+        "start:prod": "node dist/src/main"
     },
     "dependencies": {
         "@nestjs/common": "^10.4.0",
