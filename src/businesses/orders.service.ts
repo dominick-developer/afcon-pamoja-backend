@@ -1,0 +1,442 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
+
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+    PENDING: ['CONFIRMED', 'REJECTED', 'CANCELLED'],
+    CONFIRMED: ['PROCESSING', 'CANCELLED'],
+    PROCESSING: ['READY', 'CANCELLED'],
+    READY: ['DISPATCHED', 'COMPLETED', 'CANCELLED'],
+    DISPATCHED: ['IN_DELIVERY', 'COMPLETED', 'CANCELLED'],
+    IN_DELIVERY: ['COMPLETED', 'CANCELLED'],
+    SHIPPED: ['IN_DELIVERY', 'COMPLETED', 'CANCELLED'], // legacy
+    DELIVERED: ['RETURN_REQUESTED'],
+    COMPLETED: ['RETURN_REQUESTED'],
+    RETURN_REQUESTED: ['RETURN_APPROVED', 'COMPLETED'],
+    RETURN_APPROVED: ['RETURNED'],
+    RETURNED: ['REFUND_PENDING'],
+    REFUND_PENDING: ['REFUNDED'],
+};
+
+@Injectable()
+export class OrdersService {
+    constructor(private readonly prisma: PrismaService) { }
+
+    private async assertOwner(userId: string, businessId: string) {
+        const biz = await this.prisma.business.findUnique({ where: { id: businessId } });
+        if (!biz || biz.ownerId !== userId) throw new NotFoundException('Business not found');
+        return biz;
+    }
+
+    // ─── LIST + COUNTS ───
+    async list(userId: string, businessId: string, q: any) {
+        await this.assertOwner(userId, businessId);
+
+        const where: any = { businessId };
+        if (q.status && q.status !== 'ALL') {
+            if (q.status === 'NEW') where.status = 'PENDING';
+            else if (q.status === 'COMPLETED') where.status = { in: ['COMPLETED', 'DELIVERED'] };
+            else where.status = q.status;
+        }
+        if (q.sourceChannel) where.sourceChannel = q.sourceChannel;
+        if (q.search) {
+            where.OR = [
+                { orderNumber: { contains: q.search, mode: 'insensitive' } },
+                { user: { profile: { fullName: { contains: q.search, mode: 'insensitive' } } } },
+            ];
+        }
+
+        const page = Math.max(parseInt(q.page) || 1, 1);
+        const limit = Math.min(parseInt(q.limit) || 20, 100);
+
+        const [total, items, counts] = await Promise.all([
+            this.prisma.order.count({ where }),
+            this.prisma.order.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                skip: (page - 1) * limit,
+                take: limit,
+                include: {
+                    user: { include: { profile: true } },
+                    items: { include: { variant: { include: { product: true } } } },
+                },
+            }),
+            this.statusCounts(businessId),
+        ]);
+
+        return { total, page, limit, counts, items: items.map((o) => this.serialize(o)) };
+    }
+
+    async statusCounts(businessId: string) {
+        const [
+            pending, confirmed, processing, ready,
+            dispatched, inDelivery, completed,
+            cancelled, rejected,
+        ] = await Promise.all([
+            this.prisma.order.count({ where: { businessId, status: 'PENDING' } }),
+            this.prisma.order.count({ where: { businessId, status: 'CONFIRMED' } }),
+            this.prisma.order.count({ where: { businessId, status: 'PROCESSING' } }),
+            this.prisma.order.count({ where: { businessId, status: 'READY' } }),
+            this.prisma.order.count({ where: { businessId, status: 'DISPATCHED' } }),
+            this.prisma.order.count({ where: { businessId, status: 'IN_DELIVERY' } }),
+            this.prisma.order.count({
+                where: { businessId, status: { in: ['DELIVERED', 'COMPLETED'] } },
+            }),
+            this.prisma.order.count({ where: { businessId, status: 'CANCELLED' } }),
+            this.prisma.order.count({ where: { businessId, status: 'REJECTED' } }),
+        ]);
+        return { pending, confirmed, processing, ready, dispatched, inDelivery, completed, cancelled, rejected };
+    }
+
+    // ─── GET ONE ───
+    async getOne(userId: string, businessId: string, id: string) {
+        await this.assertOwner(userId, businessId);
+        const o = await this.prisma.order.findFirst({
+            where: { id, businessId },
+            include: {
+                user: { include: { profile: true } },
+                items: { include: { variant: { include: { product: true } } } },
+                statusHistory: { orderBy: { createdAt: 'desc' } },
+                approvals: { orderBy: { createdAt: 'desc' } },
+            },
+        });
+        if (!o) throw new NotFoundException('Order not found');
+        return this.serialize(o, true);
+    }
+
+    // ─── CONFIRM (business approval) ───
+    async confirm(userId: string, businessId: string, id: string) {
+        await this.assertOwner(userId, businessId);
+        const o = await this.prisma.order.findFirst({
+            where: { id, businessId },
+            include: {
+                items: { include: { variant: { include: { inventory: true, product: true } } } },
+            },
+        });
+        if (!o) throw new NotFoundException('Order not found');
+        if (o.status !== 'PENDING') throw new BadRequestException('Order is not pending');
+
+        // Verify stock
+        for (const item of o.items) {
+            const inv = item.variant.inventory;
+            const available = inv ? inv.quantity - inv.reservedQuantity : 0;
+            if (available < item.quantity && !item.variant.product.allowBackorders) {
+                throw new BadRequestException(
+                    `Insufficient stock for ${item.variant.product.name} (available: ${available})`,
+                );
+            }
+        }
+
+        // Reserve stock
+        for (const item of o.items) {
+            if (item.variant.inventory) {
+                await this.prisma.inventory.update({
+                    where: { id: item.variant.inventory.id },
+                    data: { reservedQuantity: item.variant.inventory.reservedQuantity + item.quantity },
+                });
+            }
+        }
+
+        const updated = await this.prisma.order.update({
+            where: { id },
+            data: { status: 'CONFIRMED', confirmedBy: userId, confirmedAt: new Date() },
+            include: {
+                user: { include: { profile: true } },
+                items: { include: { variant: { include: { product: true } } } },
+            },
+        });
+
+        await Promise.all([
+            this.prisma.orderStatusHistory.create({
+                data: { orderId: id, fromStatus: 'PENDING', toStatus: 'CONFIRMED', changedBy: userId },
+            }),
+            this.prisma.orderApproval.create({
+                data: { orderId: id, reviewedBy: userId, decision: 'CONFIRMED' },
+            }),
+        ]);
+
+        await this.notifyCustomer(o.userId, 'Order Confirmed',
+            `Your order #${o.orderNumber} has been confirmed.`);
+
+        return this.serialize(updated, true);
+    }
+
+    // ─── REJECT (business decision, requires reason) ───
+    async reject(userId: string, businessId: string, id: string, reason: string) {
+        await this.assertOwner(userId, businessId);
+        if (!reason || reason.trim().length < 5) {
+            throw new BadRequestException('Rejection reason required (min 5 characters)');
+        }
+        const o = await this.prisma.order.findFirst({ where: { id, businessId } });
+        if (!o) throw new NotFoundException();
+        if (o.status !== 'PENDING') throw new BadRequestException('Order is not pending');
+
+        const updated = await this.prisma.order.update({
+            where: { id },
+            data: {
+                status: 'REJECTED',
+                rejectedBy: userId,
+                rejectedAt: new Date(),
+                rejectionReason: reason,
+            },
+            include: {
+                user: { include: { profile: true } },
+                items: { include: { variant: { include: { product: true } } } },
+            },
+        });
+
+        await Promise.all([
+            this.prisma.orderStatusHistory.create({
+                data: { orderId: id, fromStatus: 'PENDING', toStatus: 'REJECTED', changedBy: userId, note: reason },
+            }),
+            this.prisma.orderApproval.create({
+                data: { orderId: id, reviewedBy: userId, decision: 'REJECTED', decisionReason: reason },
+            }),
+        ]);
+
+        await this.notifyCustomer(o.userId, 'Order Rejected',
+            `Your order #${o.orderNumber} was rejected: ${reason}`);
+
+        return this.serialize(updated, true);
+    }
+
+    // ─── SET FULFILLMENT ───
+    async setFulfillment(userId: string, businessId: string, id: string, dto: any) {
+        await this.assertOwner(userId, businessId);
+        const validTypes = ['CUSTOMER_PICKUP', 'BUSINESS_DELIVERY', 'MAVO_PROVIDER'];
+        if (!validTypes.includes(dto.type)) {
+            throw new BadRequestException('Invalid fulfillment type');
+        }
+        const o = await this.prisma.order.findFirst({ where: { id, businessId } });
+        if (!o) throw new NotFoundException();
+        if (['CANCELLED', 'REJECTED', 'COMPLETED', 'DELIVERED', 'REFUNDED'].includes(o.status)) {
+            throw new BadRequestException('Cannot change fulfillment in current status');
+        }
+
+        const data: any = { fulfillmentType: dto.type };
+
+        if (dto.type === 'BUSINESS_DELIVERY') {
+            if (!dto.deliveryAddress || String(dto.deliveryAddress).trim().length < 5) {
+                throw new BadRequestException('Delivery address required for business delivery');
+            }
+            data.deliveryAddress = dto.deliveryAddress;
+            data.driverId = dto.driverId ?? null;
+            data.deliveryTrackingRef = dto.deliveryTrackingRef ?? null;
+            if (dto.deliveryFeeMinor !== undefined) {
+                data.deliveryMinor = BigInt(dto.deliveryFeeMinor);
+                data.totalMinor = o.subtotalMinor + BigInt(dto.deliveryFeeMinor);
+            }
+        } else if (dto.type === 'MAVO_PROVIDER') {
+            if (!dto.deliveryAddress || String(dto.deliveryAddress).trim().length < 5) {
+                throw new BadRequestException('Delivery address required for MAVO Provider delivery');
+            }
+            data.deliveryAddress = dto.deliveryAddress;
+            data.providerId = dto.providerId ?? null;
+            data.deliveryTrackingRef = dto.deliveryTrackingRef ?? null;
+        } else {
+            // CUSTOMER_PICKUP
+            data.deliveryAddress = null;
+            // Generate 6-digit pickup code
+            const code = Math.floor(100000 + Math.random() * 900000).toString();
+            data.pickupCode = dto.pickupCode ?? code;
+        }
+
+        const updated = await this.prisma.order.update({
+            where: { id },
+            data,
+            include: {
+                user: { include: { profile: true } },
+                items: { include: { variant: { include: { product: true } } } },
+            },
+        });
+
+        await this.prisma.orderStatusHistory.create({
+            data: {
+                orderId: id, fromStatus: o.status, toStatus: o.status,
+                changedBy: userId,
+                note: `Fulfillment: ${dto.type}` + (data.pickupCode ? ` (pickup code: ${data.pickupCode})` : ''),
+            },
+        });
+
+        // Notify customer if delivery fee changed
+        if (data.totalMinor && data.totalMinor !== o.totalMinor) {
+            await this.notifyCustomer(o.userId, 'Order Updated',
+                `Order #${o.orderNumber} total updated to ${o.currencyCode} ${Number(data.totalMinor) / 100}`);
+        }
+
+        return this.serialize(updated, true);
+    }
+
+    // ─── UPDATE STATUS (with transition validation) ───
+    async updateStatus(userId: string, businessId: string, id: string, newStatus: string, note?: string) {
+        await this.assertOwner(userId, businessId);
+        const o = await this.prisma.order.findFirst({ where: { id, businessId } });
+        if (!o) throw new NotFoundException('Order not found');
+
+        const allowed = ALLOWED_TRANSITIONS[o.status] ?? [];
+        if (!allowed.includes(newStatus)) {
+            throw new BadRequestException(
+                `Cannot transition from ${o.status} to ${newStatus}. Allowed: ${allowed.join(', ') || 'none'}`,
+            );
+        }
+
+        const data: any = { status: newStatus };
+        if (newStatus === 'COMPLETED' || newStatus === 'DELIVERED') {
+            data.completedAt = new Date();
+            // Release reserved stock and deduct
+            const items = await this.prisma.orderItem.findMany({
+                where: { orderId: id },
+                include: { variant: { include: { inventory: true } } },
+            });
+            for (const it of items) {
+                if (it.variant.inventory) {
+                    await this.prisma.inventory.update({
+                        where: { id: it.variant.inventory.id },
+                        data: {
+                            quantity: Math.max(0, it.variant.inventory.quantity - it.quantity),
+                            reservedQuantity: Math.max(0, it.variant.inventory.reservedQuantity - it.quantity),
+                        },
+                    });
+                    await this.prisma.inventoryMovement.create({
+                        data: {
+                            variantId: it.variantId,
+                            type: 'SALE',
+                            quantity: -it.quantity,
+                            referenceType: 'ORDER',
+                            referenceId: id,
+                            performedBy: userId,
+                        },
+                    });
+                }
+            }
+            await this.notifyCustomer(o.userId, 'Order Completed',
+                `Your order #${o.orderNumber} has been completed.`);
+        }
+
+        if (newStatus === 'IN_DELIVERY' && !o.fulfillmentType) {
+            throw new BadRequestException('Select fulfillment method before dispatching');
+        }
+
+        const updated = await this.prisma.order.update({
+            where: { id },
+            data,
+            include: {
+                user: { include: { profile: true } },
+                items: { include: { variant: { include: { product: true } } } },
+            },
+        });
+
+        await this.prisma.orderStatusHistory.create({
+            data: { orderId: id, fromStatus: o.status, toStatus: newStatus, changedBy: userId, note },
+        });
+
+        return this.serialize(updated, true);
+    }
+
+    // ─── TIMELINE ───
+    async timeline(userId: string, businessId: string, id: string) {
+        await this.assertOwner(userId, businessId);
+        return this.prisma.orderStatusHistory.findMany({
+            where: { orderId: id },
+            orderBy: { createdAt: 'desc' },
+        });
+    }
+
+    // ─── SOURCE ANALYTICS ───
+    async sourceAnalytics(userId: string, businessId: string) {
+        await this.assertOwner(userId, businessId);
+        const orders = await this.prisma.order.findMany({
+            where: { businessId },
+            select: { sourceChannel: true, totalMinor: true, status: true },
+        });
+        const byChannel: Record<string, { orders: number; revenue: number; completed: number; cancelled: number }> = {};
+        for (const o of orders) {
+            const ch = o.sourceChannel ?? 'MAVO_FAN';
+            if (!byChannel[ch]) byChannel[ch] = { orders: 0, revenue: 0, completed: 0, cancelled: 0 };
+            byChannel[ch].orders++;
+            if (['DELIVERED', 'COMPLETED'].includes(o.status)) {
+                byChannel[ch].revenue += Number(o.totalMinor);
+                byChannel[ch].completed++;
+            }
+            if (['CANCELLED', 'REJECTED'].includes(o.status)) byChannel[ch].cancelled++;
+        }
+        return Object.entries(byChannel)
+            .map(([channel, d]) => ({
+                channel,
+                orders: d.orders,
+                revenueMinor: d.revenue.toString(),
+                completed: d.completed,
+                cancelled: d.cancelled,
+                completionRate: d.orders > 0 ? ((d.completed / d.orders) * 100).toFixed(1) : '0',
+            }))
+            .sort((a, b) => b.orders - a.orders);
+    }
+
+    // ─── HELPERS ───
+    private async notifyCustomer(userId: string, title: string, body: string) {
+        try {
+            await this.prisma.notification.create({
+                data: { userId, type: 'ORDER', title, body },
+            });
+        } catch { }
+    }
+
+    private serialize(o: any, detailed = false) {
+        return {
+            id: o.id,
+            orderNumber: o.orderNumber,
+            customerName: o.user?.profile?.fullName ?? o.user?.email ?? 'Customer',
+            customerEmail: o.user?.email,
+            customerPhone: o.user?.profile?.phone,
+            currencyCode: o.currencyCode,
+            subtotalMinor: o.subtotalMinor.toString(),
+            deliveryMinor: o.deliveryMinor.toString(),
+            totalMinor: o.totalMinor.toString(),
+            status: o.status,
+            paymentStatus: o.paymentStatus ?? 'PENDING',
+            sourceChannel: o.sourceChannel ?? 'MAVO_FAN',
+            sourceReference: o.sourceReference,
+            fulfillmentType: o.fulfillmentType,
+            deliveryAddress: o.deliveryAddress,
+            deliveryTrackingRef: o.deliveryTrackingRef,
+            pickupCode: o.pickupCode,
+            providerId: o.providerId,
+            driverId: o.driverId,
+            confirmedBy: o.confirmedBy,
+            confirmedAt: o.confirmedAt,
+            rejectedBy: o.rejectedBy,
+            rejectedAt: o.rejectedAt,
+            rejectionReason: o.rejectionReason,
+            completedAt: o.completedAt,
+            createdAt: o.createdAt,
+            updatedAt: o.updatedAt,
+            items: (o.items ?? []).map((i: any) => ({
+                id: i.id,
+                variantId: i.variantId,
+                productName: i.variant?.product?.name ?? 'Product',
+                quantity: i.quantity,
+                unitPriceMinor: i.unitPriceMinor.toString(),
+                subtotalMinor: i.subtotalMinor.toString(),
+            })),
+            statusHistory: detailed
+                ? (o.statusHistory ?? []).map((h: any) => ({
+                    id: h.id,
+                    fromStatus: h.fromStatus,
+                    toStatus: h.toStatus,
+                    note: h.note,
+                    changedBy: h.changedBy,
+                    createdAt: h.createdAt,
+                }))
+                : undefined,
+            approvals: detailed
+                ? (o.approvals ?? []).map((a: any) => ({
+                    id: a.id,
+                    decision: a.decision,
+                    decisionReason: a.decisionReason,
+                    reviewNotes: a.reviewNotes,
+                    reviewedBy: a.reviewedBy,
+                    createdAt: a.createdAt,
+                }))
+                : undefined,
+        };
+    }
+}

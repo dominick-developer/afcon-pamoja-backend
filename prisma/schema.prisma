@@ -119,7 +119,9 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(6)
-
+  reviewResponses ReviewResponse[]
+  reviewReports   ReviewReport[]
+  reviewAppeals   ReviewAppeal[]
   profile          UserProfile?
   sessions         UserSession[]
   otpVerifications OtpVerification[]
@@ -133,7 +135,9 @@ model User {
   teamRepresentatives      TeamRepresentative[]
   submittedAnnouncements   TeamAnnouncement[] @relation("AnnouncementSubmittedBy")
   reviewedAnnouncements    TeamAnnouncement[] @relation("AnnouncementReviewedBy")
-
+  supportTickets     SupportTicket[]
+  supportMessages    SupportMessage[]
+  supportAgent       SupportAgent?
   teamFollows        TeamFollow[]
   playerFollows      PlayerFollow[]
   matchReminders     MatchReminder[]
@@ -1033,11 +1037,24 @@ model Business {
   reviews              BusinessReview[]
   Product              Product[]
   Order                Order[]
+    supportTickets    SupportTicket[]
   BusinessSubscription BusinessSubscription[]
   PaymentTransaction   PaymentTransaction[]
   Accommodation        Accommodation[]
   Booking              Booking[]
+    campaigns          Campaign[]
+  coupons            Coupon[]
+  promotions         Promotion[]
+    analyticsEvents AnalyticsEvent[]
+  savedReports    SavedReport[]
+  exportHistory   ExportHistory[]
+  marketingAudiences MarketingAudience[]
+  marketingBudgets   MarketingBudget[]
+  marketingSettings  MarketingSettings?
   TransportProvider    TransportProvider?
+  settings BusinessSettings?
+  metrics  BusinessMetrics?
+
 
   @@index([ownerId])
   @@index([countryId])
@@ -1112,6 +1129,21 @@ model BusinessProfile {
   website     String?  @db.VarChar(255)
   phone       String?  @db.VarChar(30)
   email       String?  @db.VarChar(255)
+  tagline          String?  @db.VarChar(255)
+  profileSlug      String?  @unique @db.VarChar(100)
+  visibility       String   @default("public") @db.VarChar(20)
+  legalName        String?  @map("legal_name") @db.VarChar(200)
+  taxId            String?  @map("tax_id") @db.VarChar(50)
+  yearEstablished  Int?     @map("year_established")
+  businessSize     String?  @map("business_size") @db.VarChar(20)
+  ownershipType    String?  @map("ownership_type") @db.VarChar(50)
+  numberOfEmployees Int?    @map("number_of_employees")
+  whatsappNumber   String?  @map("whatsapp_number") @db.VarChar(30)
+  altPhone         String?  @map("alt_phone") @db.VarChar(30)
+  instagram        String?  @db.VarChar(150)
+  facebook         String?  @db.VarChar(150)
+  tiktok           String?  @db.VarChar(150)
+  linkedin         String?  @db.VarChar(150)
   logoUrl     String?  @map("logo_url") @db.Text
   coverUrl    String?  @map("cover_url") @db.Text
   providerDetails Json @default("{}") @map("provider_details")
@@ -1128,6 +1160,9 @@ model BusinessLocation {
   locationId String  @map("location_id") @db.Uuid
   address    String? @db.Text
   isPrimary  Boolean @default(false) @map("is_primary")
+  branchName   String?  @map("branch_name") @db.VarChar(150)
+  branchPhone  String?  @map("branch_phone") @db.VarChar(30)
+  branchEmail  String?  @map("branch_email") @db.VarChar(255)
 
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   location Location @relation(fields: [locationId], references: [id])
@@ -1142,7 +1177,8 @@ model BusinessHour {
   dayOfWeek   Int    @map("day_of_week") // 0=Sun, 6=Sat
   openingTime String @map("opening_time") @db.VarChar(5) // "09:00"
   closingTime String @map("closing_time") @db.VarChar(5)
-
+  isClosed   Boolean @default(false) @map("is_closed")
+  is24Hours  Boolean @default(false) @map("is_24_hours")
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, dayOfWeek])
@@ -1155,7 +1191,8 @@ model BusinessMedia {
   mediaUrl   String @map("media_url") @db.Text
   mediaType  String @default("image") @map("media_type") @db.VarChar(20)
   sortOrder  Int    @default(0) @map("sort_order")
-
+  section  String   @default("general") @db.VarChar(30)
+  isCover  Boolean  @default(false) @map("is_cover")
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@map("business_media")
@@ -1166,7 +1203,7 @@ model BusinessStaff {
   businessId String @map("business_id") @db.Uuid
   userId     String @map("user_id") @db.Uuid
   staffRole  String @default("staff") @map("staff_role") @db.VarChar(50)
-
+  permissions Json  @default("{}")
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, userId])
@@ -1183,7 +1220,8 @@ model BusinessVerification {
   reviewNotes       String?   @map("review_notes") @db.Text
   submittedAt       DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(6)
   reviewedAt        DateTime? @map("reviewed_at") @db.Timestamptz(6)
-
+  authorizedRepName  String? @map("authorized_rep_name") @db.VarChar(150)
+  authorizedRepPhone String? @map("authorized_rep_phone") @db.VarChar(30)
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@index([businessId, status])
@@ -1210,7 +1248,16 @@ model BusinessReview {
   status     String   @default("published") @db.VarChar(20)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
+  response      ReviewResponse?
+  reports       ReviewReport[]
+  appeals       ReviewAppeal[]
+  media         ReviewMedia[]
+  moderationLogs ReviewModerationLog[]
+  entityType    String?  @map("entity_type") @db.VarChar(20) // business, product, service
+  entityId      String?  @map("entity_id") @db.Uuid
+  verifiedPurchase Boolean @default(false) @map("verified_purchase")
+  orderId       String?  @map("order_id") @db.Uuid
+  respondedAt   DateTime? @map("responded_at") @db.Timestamptz(6)
   business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@unique([businessId, userId])
@@ -1364,6 +1411,34 @@ model Order {
   notes           String?     @db.Text
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+
+  sourceChannel       OrderSourceChannel @default(MAVO_FAN)
+  sourceReference     String?
+  externalOrderRef    String?
+
+  paymentStatus       PaymentStatus      @default(PENDING)
+  fulfillmentType     FulfillmentType?
+
+  deliveryAddress     String?
+  deliveryTrackingRef String?
+  pickupCode          String?            // generated when pickup selected
+  providerId          String?
+  driverId            String?
+
+  confirmedBy         String?
+  confirmedAt         DateTime?
+  rejectedBy          String?
+  rejectedAt          DateTime?
+  rejectionReason     String?
+  completedAt         DateTime?
+
+  statusHistory       OrderStatusHistory[]
+  approvals           OrderApproval[]
+
+  @@index([businessId, status])
+  @@index([businessId, sourceChannel])
+  @@index([businessId, createdAt])
 
   user     User                 @relation(fields: [userId], references: [id])
   business Business             @relation(fields: [businessId], references: [id])
@@ -2328,4 +2403,846 @@ model TeamAnnouncement {
   @@index([teamId, status, publishedAt(sort: Desc)])
   @@index([status, createdAt])
   @@map("team_announcements")
+}
+
+model BusinessSettings {
+  id                    String   @id @default(uuid()) @db.Uuid
+  businessId            String   @unique @map("business_id") @db.Uuid
+  language              String   @default("sw") @db.VarChar(5)
+  timezone              String   @default("Africa/Dar_es_Salaam") @db.VarChar(50)
+  orderSettings         Json     @default("{}") @map("order_settings")
+  communicationSettings Json     @default("{}") @map("communication_settings")
+  privacySettings       Json     @default("{}") @map("privacy_settings")
+  allowInquiries        Boolean  @default(true) @map("allow_inquiries")
+  allowReviews          Boolean  @default(true) @map("allow_reviews")
+  visibility            String   @default("public") @db.VarChar(20)
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("business_settings")
+}
+
+model BusinessMetrics {
+  id                String   @id @default(uuid()) @db.Uuid
+  businessId        String   @unique @map("business_id") @db.Uuid
+  profileViews      Int      @default(0) @map("profile_views")
+  profileShares     Int      @default(0) @map("profile_shares")
+  customerInquiries Int      @default(0) @map("customer_inquiries")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("business_metrics")
+}
+
+enum ProductType {
+  PHYSICAL
+  SERVICE
+  DIGITAL
+  BOOKABLE
+}
+
+enum InventoryMovementType {
+  SALE
+  RESTOCK
+  ADJUSTMENT
+  RETURN
+  DAMAGED
+  TRANSFER
+  CORRECTION
+}
+
+model Product {
+  // ... existing fields (id, businessId, categoryId, name, description, status, ...)
+  productType         ProductType @default(PHYSICAL)
+  shortDescription    String?
+  brand               String?
+  sku                 String?
+  tags                String[]    @default([])
+  compareAtPriceMinor BigInt?
+  costPriceMinor      BigInt?
+  lowStockThreshold   Int         @default(10)
+  allowBackorders     Boolean     @default(false)
+  viewCount           Int         @default(0)
+  publishedAt         DateTime?
+
+  @@unique([businessId, sku])
+  @@index([businessId, status])
+  @@index([businessId, productType])
+}
+
+model InventoryMovement {
+  id             String                @id @default(cuid())
+  variantId      String
+  type           InventoryMovementType
+  quantity       Int
+  reason         String?
+  referenceType  String?   // ORDER, MANUAL, RETURN
+  referenceId    String?
+  performedBy    String?
+  createdAt      DateTime  @default(now())
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([variantId, createdAt])
+}
+
+// Expand OrderStatus — keep old values for backwards compat
+enum OrderStatus {
+  PENDING      // NEW — awaiting business approval
+  CONFIRMED
+  REJECTED     // business rejected
+  PROCESSING
+  READY
+  DISPATCHED
+  SHIPPED      // legacy
+  IN_DELIVERY
+  DELIVERED    // legacy
+  COMPLETED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURN_APPROVED
+  RETURNED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum OrderSourceChannel {
+  MAVO_FAN
+  BUSINESS_STORE
+  PRODUCT_LINK
+  SERVICE_LINK
+  EXTERNAL
+}
+
+enum FulfillmentType {
+  CUSTOMER_PICKUP
+  BUSINESS_DELIVERY
+  MAVO_PROVIDER
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  PARTIALLY_PAID
+  FAILED
+  REFUNDED
+}
+model OrderStatusHistory {
+  id          String   @id @default(cuid())
+  orderId     String
+  fromStatus  String?
+  toStatus    String
+  note        String?
+  changedBy   String?
+  createdAt   DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model OrderApproval {
+  id             String   @id @default(cuid())
+  orderId        String
+  reviewedBy     String
+  decision       String   // CONFIRMED | REJECTED
+  decisionReason String?
+  reviewNotes    String?
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+// ============================================================
+// CUSTOMERS MODULE
+// ============================================================
+
+model Customer {
+  id                String    @id @default(uuid()) @db.Uuid
+  businessId        String    @map("business_id") @db.Uuid
+  userId            String?   @map("user_id") @db.Uuid  // link to User if registered
+  name              String    @db.VarChar(200)
+  email             String?   @db.VarChar(255)
+  phone             String?   @db.VarChar(20)
+  whatsapp          String?   @db.VarChar(20)
+  countryId         String?   @map("country_id") @db.Uuid
+  cityId            String?   @map("city_id") @db.Uuid
+  address           String?   @db.Text
+  notes             String?   @db.Text
+  status            String    @default("active") @db.VarChar(20) // active, inactive, vip, blocked
+  source            String?   @db.VarChar(50) // order, manual, import, referral
+  marketingConsent  Boolean   @default(false) @map("marketing_consent")
+  preferredLanguage String?   @map("preferred_language") @db.VarChar(5)
+  preferredChannel  String?   @map("preferred_channel") @db.VarChar(20) // sms, email, whatsapp, phone
+  // RFM fields
+  recencyDays       Int?      @map("recency_days")
+  frequencyCount    Int       @default(0) @map("frequency_count")
+  monetaryTotalMinor BigInt   @default(0) @map("monetary_total_minor")
+  rfmSegment        String?   @map("rfm_segment") @db.VarChar(30) // champion, loyal, at_risk, lost, etc.
+  firstOrderAt      DateTime? @map("first_order_at") @db.Timestamptz(6)
+  lastOrderAt       DateTime? @map("last_order_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business       Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User?                 @relation(fields: [userId], references: [id])
+  country        Country?              @relation(fields: [countryId], references: [id])
+  city           City?                 @relation(fields: [cityId], references: [id])
+  groupLinks     CustomerGroupLink[]
+  tagLinks       CustomerTagLink[]
+  customerNotes  CustomerNote[]
+  communications CustomerCommunication[]
+
+  @@unique([businessId, userId])
+  @@unique([businessId, phone])
+  @@index([businessId, status])
+  @@index([businessId, rfmSegment])
+  @@index([businessId, lastOrderAt(sort: Desc)])
+  @@map("customers")
+}
+
+model CustomerGroup {
+  id          String   @id @default(uuid()) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  color       String?  @db.VarChar(20)
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  links    CustomerGroupLink[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@map("customer_groups")
+}
+
+model CustomerGroupLink {
+  customerId String @map("customer_id") @db.Uuid
+  groupId    String @map("group_id") @db.Uuid
+  addedAt    DateTime @default(now()) @map("added_at") @db.Timestamptz(6)
+
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  group    CustomerGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([customerId, groupId])
+  @@map("customer_group_links")
+}
+
+model CustomerTag {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String   @db.VarChar(50)
+  color      String?  @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  business Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  links    CustomerTagLink[]
+
+  @@unique([businessId, name])
+  @@index([businessId])
+  @@map("customer_tags")
+}
+
+model CustomerTagLink {
+  customerId String @map("customer_id") @db.Uuid
+  tagId      String @map("tag_id") @db.Uuid
+  addedAt    DateTime @default(now()) @map("added_at") @db.Timestamptz(6)
+
+  customer Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tag      CustomerTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([customerId, tagId])
+  @@map("customer_tag_links")
+}
+
+model CustomerNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  authorId   String?  @map("author_id") @db.Uuid
+  content    String   @db.Text
+  isPinned   Boolean  @default(false) @map("is_pinned")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  author   User?    @relation(fields: [authorId], references: [id])
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("customer_notes")
+}
+
+model CustomerCommunication {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  channel    String   @db.VarChar(20) // sms, email, whatsapp, phone, in_app
+  direction  String   @db.VarChar(10) // inbound, outbound
+  subject    String?  @db.VarChar(255)
+  body       String?  @db.Text
+  status     String   @default("sent") @db.VarChar(20) // sent, delivered, failed, read
+  sentAt     DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@map("customer_communications")
+}
+
+
+// ============================================================
+// MARKETING MODULE
+// ============================================================
+
+model Campaign {
+  id             String    @id @default(uuid()) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  name           String    @db.VarChar(200)
+  description    String?   @db.Text
+  objective      String    @db.VarChar(50) // increase_sales, attract_customers, promote_products, recover_inactive, increase_visibility
+  status         String    @default("draft") @db.VarChar(20) // draft, scheduled, active, paused, completed, cancelled
+  channel        String    @db.VarChar(30) // mavo_fan, storefront, product_link, service_link, external
+  startsAt       DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime? @map("ends_at") @db.Timestamptz(6)
+  budgetMinor    BigInt    @default(0) @map("budget_minor")
+  spentMinor     BigInt    @default(0) @map("spent_minor")
+  audienceId     String?   @map("audience_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business   Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  audience   MarketingAudience?  @relation(fields: [audienceId], references: [id])
+  coupons    Coupon[]
+  promotions Promotion[]
+  metrics    CampaignMetric[]
+
+  @@index([businessId, status])
+  @@index([businessId, startsAt])
+  @@map("campaigns")
+}
+
+model CampaignMetric {
+  id           String   @id @default(uuid()) @db.Uuid
+  campaignId   String   @map("campaign_id") @db.Uuid
+  date         DateTime @db.Date
+  impressions  Int      @default(0)
+  clicks       Int      @default(0)
+  conversions  Int      @default(0)
+  revenueMinor BigInt   @default(0) @map("revenue_minor")
+  spendMinor   BigInt   @default(0) @map("spend_minor")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, date])
+  @@index([campaignId, date])
+  @@map("campaign_metrics")
+}
+
+model Coupon {
+  id            String    @id @default(uuid()) @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  campaignId    String?   @map("campaign_id") @db.Uuid
+  code          String    @db.VarChar(50)
+  type          String    @db.VarChar(20) // percentage, fixed, free_delivery, bundle, first_order
+  value         Decimal?  @db.Decimal(18, 2) // percentage or fixed amount
+  minOrderMinor BigInt?   @map("min_order_minor")
+  maxUses       Int?      @map("max_uses")
+  usedCount     Int       @default(0) @map("used_count")
+  perCustomerLimit Int?   @map("per_customer_limit")
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  expiresAt     DateTime? @map("expires_at") @db.Timestamptz(6)
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+
+  @@unique([businessId, code])
+  @@index([businessId, isActive])
+  @@map("coupons")
+}
+
+model Promotion {
+  id            String    @id @default(uuid()) @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  campaignId    String?   @map("campaign_id") @db.Uuid
+  productId     String?   @map("product_id") @db.Uuid
+  title         String    @db.VarChar(200)
+  description   String?   @db.Text
+  type          String    @db.VarChar(30) // featured, discount, bundle, limited_time
+  discountMinor BigInt?   @map("discount_minor")
+  discountPct   Decimal?  @map("discount_pct") @db.Decimal(5, 2)
+  startsAt      DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime? @map("ends_at") @db.Timestamptz(6)
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  business Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+
+  @@index([businessId, isActive])
+  @@map("promotions")
+}
+
+model MarketingAudience {
+  id          String   @id @default(uuid()) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String   @db.VarChar(150)
+  description String?  @db.VarChar(500)
+  rules       Json     @default("{}") // { segments: [], groups: [], tags: [], minSpentMinor, lastOrderWithinDays }
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business  Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  campaigns Campaign[]
+
+  @@index([businessId])
+  @@map("marketing_audiences")
+}
+
+model MarketingBudget {
+  id          String   @id @default(uuid()) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  period      String   @db.VarChar(20) // monthly, quarterly, yearly
+  budgetMinor BigInt   @map("budget_minor")
+  spentMinor  BigInt   @default(0) @map("spent_minor")
+  currencyCode String  @map("currency_code") @db.VarChar(3)
+  startsAt    DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime @map("ends_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, period])
+  @@map("marketing_budgets")
+}
+
+model MarketingSettings {
+  id                String   @id @default(uuid()) @db.Uuid
+  businessId        String   @unique @map("business_id") @db.Uuid
+  defaultCurrency   String   @default("TZS") @map("default_currency") @db.VarChar(3)
+  retargetingEnabled Boolean @default(false) @map("retargeting_enabled")
+  consentRequired   Boolean  @default(true) @map("consent_required")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("marketing_settings")
+}
+
+// ============================================================
+// ANALYTICS MODULE
+// ============================================================
+
+model AnalyticsEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  eventType    String   @map("event_type") @db.VarChar(50) // view, click, add_to_cart, checkout, purchase, search
+  entityType   String?  @map("entity_type") @db.VarChar(50) // product, business, campaign, link
+  entityId     String?  @map("entity_id") @db.Uuid
+  channel      String?  @db.VarChar(30) // mavo_fan, storefront, product_link, service_link, external
+  userId       String?  @map("user_id") @db.Uuid
+  sessionId    String?  @map("session_id") @db.VarChar(100)
+  referrer     String?  @db.Text
+  metadata     Json?    @default("{}")
+  occurredAt   DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  dedupKey     String?  @unique @map("dedup_key") @db.VarChar(150) // prevents duplicate events
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, eventType, occurredAt])
+  @@index([businessId, channel, occurredAt])
+  @@index([businessId, entityType, entityId])
+  @@map("analytics_events")
+}
+
+model SavedReport {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  name         String   @db.VarChar(200)
+  reportType   String   @map("report_type") @db.VarChar(50) // sales, orders, products, customers, marketing, inventory, revenue
+  filters      Json     @default("{}")
+  dateRange    Json?    @map("date_range") // { from, to, preset }
+  isScheduled  Boolean  @default(false) @map("is_scheduled")
+  scheduleCron String?  @map("schedule_cron") @db.VarChar(100)
+  createdBy    String?  @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  exports  ExportHistory[]
+
+  @@index([businessId, reportType])
+  @@map("saved_reports")
+}
+
+model ExportHistory {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  savedReportId String? @map("saved_report_id") @db.Uuid
+  reportType   String   @map("report_type") @db.VarChar(50)
+  format       String   @db.VarChar(10) // pdf, csv, xlsx
+  filters      Json     @default("{}")
+  dateRange    Json?    @map("date_range")
+  fileUrl      String?  @map("file_url") @db.Text
+  fileSize     Int?     @map("file_size")
+  status       String   @default("pending") @db.VarChar(20) // pending, completed, failed
+  errorMessage String?  @map("error_message") @db.Text
+  createdBy    String?  @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  savedReport SavedReport? @relation(fields: [savedReportId], references: [id])
+
+  @@index([businessId, createdAt(sort: Desc)])
+  @@map("export_history")
+}
+
+// ============================================================
+// REVIEWS MODULE
+// ============================================================
+
+// BusinessReview ipo tayari (line 1228). Tunaongeza fields + models mpya.
+
+model ReviewResponse {
+  id         String   @id @default(uuid()) @db.Uuid
+  reviewId   String   @map("review_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  content    String   @db.Text
+  isPublic   Boolean  @default(true) @map("is_public")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  review BusinessReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  author User           @relation(fields: [authorId], references: [id])
+
+  @@unique([reviewId]) // one response per review
+  @@index([reviewId])
+  @@map("review_responses")
+}
+
+model ReviewReport {
+  id          String   @id @default(uuid()) @db.Uuid
+  reviewId    String   @map("review_id") @db.Uuid
+  reporterId  String   @map("reporter_id") @db.Uuid
+  reason      String   @db.VarChar(50) // spam, offensive, fake, irrelevant, other
+  details     String?  @db.Text
+  status      String   @default("pending") @db.VarChar(20) // pending, reviewed, dismissed, actioned
+  reviewedBy  String?  @map("reviewed_by") @db.Uuid
+  reviewedAt  DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  review   BusinessReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reporter User           @relation(fields: [reporterId], references: [id])
+
+  @@unique([reviewId, reporterId]) // one report per user per review
+  @@index([reviewId, status])
+  @@map("review_reports")
+}
+
+model ReviewAppeal {
+  id          String   @id @default(uuid()) @db.Uuid
+  reviewId    String   @map("review_id") @db.Uuid
+  appellantId String   @map("appellant_id") @db.Uuid
+  reason      String   @db.Text
+  status      String   @default("pending") @db.VarChar(20) // pending, approved, rejected
+  resolution  String?  @db.Text
+  resolvedBy  String?  @map("resolved_by") @db.Uuid
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  review    BusinessReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  appellant User           @relation(fields: [appellantId], references: [id])
+
+  @@index([reviewId, status])
+  @@map("review_appeals")
+}
+
+model ReviewMedia {
+  id         String   @id @default(uuid()) @db.Uuid
+  reviewId   String   @map("review_id") @db.Uuid
+  url        String   @db.Text
+  mediaType  String   @map("media_type") @db.VarChar(20) // image, video
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  review BusinessReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+  @@map("review_media")
+}
+
+model ReviewModerationLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  reviewId   String   @map("review_id") @db.Uuid
+  action     String   @db.VarChar(50) // approved, hidden, removed, flagged
+  reason     String?  @db.Text
+  moderatorId String? @map("moderator_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  review BusinessReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId, createdAt(sort: Desc)])
+  @@map("review_moderation_logs")
+}
+
+// ============================================================
+// SUPPORT / NEED HELP? MODULE (Shared across all MAVO modules)
+// ============================================================
+
+enum SupportModule {
+  BUSINESSES
+  FAN
+  TOURISM
+  PROVIDERS
+}
+
+enum TicketPriority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+model SupportCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  icon        String?  @db.VarChar(50)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tickets SupportTicket[]
+
+  @@map("support_categories")
+}
+
+model SupportTicket {
+  id              String          @id @default(uuid()) @db.Uuid
+  ticketNumber    String          @unique @map("ticket_number") @db.VarChar(30) // MV-2027-00125
+  userId          String          @map("user_id") @db.Uuid
+  module          SupportModule   @default(BUSINESSES)
+  accountId       String?         @map("account_id") @db.Uuid
+  businessId      String?         @map("business_id") @db.Uuid
+  categoryId      String          @map("category_id") @db.Uuid
+  assignedAgentId String?         @map("assigned_agent_id") @db.Uuid
+  subject         String          @db.VarChar(255)
+  description     String          @db.Text
+  priority        TicketPriority  @default(NORMAL)
+  status          TicketStatus    @default(OPEN)
+  relatedOrderId  String?         @map("related_order_id") @db.Uuid
+  relatedProductId String?        @map("related_product_id") @db.Uuid
+  resolvedAt      DateTime?       @map("resolved_at") @db.Timestamptz(6)
+  closedAt        DateTime?       @map("closed_at") @db.Timestamptz(6)
+  lastActivityAt  DateTime        @default(now()) @map("last_activity_at") @db.Timestamptz(6)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       SupportCategory   @relation(fields: [categoryId], references: [id])
+  assignedAgent  SupportAgent?     @relation(fields: [assignedAgentId], references: [id])
+  messages       SupportMessage[]
+  attachments    SupportAttachment[]
+  statusHistory  SupportStatusHistory[]
+  satisfaction   SupportSatisfaction?
+
+  @@index([userId, status])
+  @@index([assignedAgentId, status])
+  @@index([module, status])
+  @@index([priority, status])
+  @@index([createdAt(sort: Desc)])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  ticketId    String   @map("ticket_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  authorType  String   @map("author_type") @db.VarChar(20) // customer, agent, system
+  body        String   @db.Text
+  isInternal  Boolean  @default(false) @map("is_internal") // internal notes
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket      SupportTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User                @relation(fields: [authorId], references: [id])
+  attachments SupportAttachment[]
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
+}
+
+model SupportAttachment {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @map("ticket_id") @db.Uuid
+  messageId  String?  @map("message_id") @db.Uuid
+  url        String   @db.Text
+  fileName   String   @map("file_name") @db.VarChar(255)
+  fileType   String   @map("file_type") @db.VarChar(50) // image, video, document
+  fileSize   Int?     @map("file_size")
+  uploadedBy String   @map("uploaded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket  SupportTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  message SupportMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("support_attachments")
+}
+
+model SupportAgent {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique @map("user_id") @db.Uuid
+  displayName  String   @map("display_name") @db.VarChar(150)
+  status       String   @default("active") @db.VarChar(20) // active, on_leave, inactive
+  maxTickets   Int      @default(20) @map("max_tickets")
+  specialities String[] @default([])
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tickets SupportTicket[]
+
+  @@map("support_agents")
+}
+
+model SupportStatusHistory {
+  id         String       @id @default(uuid()) @db.Uuid
+  ticketId   String       @map("ticket_id") @db.Uuid
+  fromStatus TicketStatus? @map("from_status")
+  toStatus   TicketStatus @map("to_status")
+  changedBy  String       @map("changed_by") @db.Uuid
+  note       String?      @db.Text
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@map("support_status_history")
+}
+
+model SupportSatisfaction {
+  id           String   @id @default(uuid()) @db.Uuid
+  ticketId     String   @unique @map("ticket_id") @db.Uuid
+  rating       Int      // 1-5
+  comment      String?  @db.Text
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("support_satisfaction")
+}
+
+// ─── Help Center ────────────────────────────────────────────
+model HelpArticleCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique @db.VarChar(50)
+  name      String   @db.VarChar(100)
+  icon      String?  @db.VarChar(50)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  articles HelpArticle[]
+
+  @@map("help_article_categories")
+}
+
+model HelpArticle {
+  id         String   @id @default(uuid()) @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  slug       String   @unique @db.VarChar(150)
+  title      String   @db.VarChar(255)
+  excerpt    String?  @db.VarChar(500)
+  body       String   @db.Text
+  videoUrl   String?  @map("video_url") @db.Text
+  tags       String[] @default([])
+  viewCount  Int      @default(0) @map("view_count")
+  helpfulCount Int    @default(0) @map("helpful_count")
+  notHelpfulCount Int @default(0) @map("not_helpful_count")
+  sortOrder  Int      @default(0) @map("sort_order")
+  status     String   @default("published") @db.VarChar(20) // draft, published
+  language   String   @default("en") @db.VarChar(5)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category HelpArticleCategory @relation(fields: [categoryId], references: [id])
+  feedback HelpArticleFeedback[]
+
+  @@index([categoryId, status])
+  @@index([status, language])
+  @@map("help_articles")
+}
+
+model HelpArticleFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  articleId String   @map("article_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  helpful   Boolean
+  comment   String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  article HelpArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId])
+  @@map("help_article_feedback")
+}
+
+// ─── Feature Requests ───────────────────────────────────────
+model FeatureRequest {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  module      SupportModule
+  title       String   @db.VarChar(255)
+  description String   @db.Text
+  upvotes     Int      @default(0)
+  status      String   @default("pending") @db.VarChar(20) // pending, under_review, planned, in_progress, shipped, rejected
+  adminNote   String?  @map("admin_note") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([module, status])
+  @@index([upvotes(sort: Desc)])
+  @@map("feature_requests")
+}
+
+// ─── System Status ──────────────────────────────────────────
+model SystemIncident {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String    @db.VarChar(255)
+  description String    @db.Text
+  severity    String    @db.VarChar(20) // minor, major, critical, maintenance
+  status      String    @default("investigating") @db.VarChar(20) // investigating, identified, monitoring, resolved
+  affectedModules SupportModule[] @map("affected_modules")
+  startedAt   DateTime  @map("started_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, startedAt(sort: Desc)])
+  @@map("system_incidents")
 }

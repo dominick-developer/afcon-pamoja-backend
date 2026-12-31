@@ -7,5 +7,6 @@ import { MarketingService } from './marketing.service';
     imports: [BusinessesModule],
     controllers: [MarketingController],
     providers: [MarketingService],
+    exports: [MarketingService],
 })
 export class MarketingModule { }
