@@ -292,10 +292,27 @@ async register(userId: string, dto: RegisterBusinessDto) {
   return this.getMine(userId); // au return business
 }
   async getMine(userId: string) {
-    return this.prisma.business.findMany({
-      where: { ownerId: userId },
-      include: { profile: true, verifications: true },
-    });
+    try {
+      return await this.prisma.business.findMany({
+        where: { ownerId: userId },
+        include: { profile: true, verifications: true },
+      });
+    } catch (err) {
+      console.error('[BusinessesService.getMine] fallback triggered:', err);
+      return this.prisma.business.findMany({
+        where: { ownerId: userId },
+        select: {
+          id: true,
+          ownerId: true,
+          countryId: true,
+          name: true,
+          registrationNumber: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+    }
   }
   async getPrimaryForOwner(userId: string) {
     const biz = await this.prisma.business.findFirst({
