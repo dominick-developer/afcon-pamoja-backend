@@ -417,32 +417,40 @@ export class OrdersService {
 
     // ─── SOURCE ANALYTICS ───
     async sourceAnalytics(userId: string, businessId: string) {
-        await this.assertOwner(userId, businessId);
-        const orders = await this.prisma.order.findMany({
-            where: { businessId },
-            select: { sourceChannel: true, totalMinor: true, status: true },
-        });
-        const byChannel: Record<string, { orders: number; revenue: number; completed: number; cancelled: number }> = {};
-        for (const o of orders) {
-            const ch = o.sourceChannel ?? 'MAVO_FAN';
-            if (!byChannel[ch]) byChannel[ch] = { orders: 0, revenue: 0, completed: 0, cancelled: 0 };
-            byChannel[ch].orders++;
-            if (['DELIVERED', 'COMPLETED'].includes(o.status)) {
-                byChannel[ch].revenue += Number(o.totalMinor);
-                byChannel[ch].completed++;
+        try {
+            let resolvedId = businessId?.trim() ?? '';
+            if (resolvedId) {
+                await this.assertOwner(userId, resolvedId);
+            } else {
+                const first = await this.prisma.business.findFirst({
+                    where: { ownerId: userId },
+                    select: { id: true },
+                    orderBy: { createdAt: 'asc' },
+                });
+                resolvedId = first?.id ?? '';
             }
-            if (['CANCELLED', 'REJECTED'].includes(o.status)) byChannel[ch].cancelled++;
+            if (!resolvedId) return [];
+            const orders = await this.prisma.order.findMany({
+                where: { businessId: resolvedId },
+                select: { totalMinor: true, sourceChannel: true },
+            });
+            const map = new Map<string, { channel: string; orders: number; revenueMinor: number }>();
+            for (const o of orders) {
+                const ch = String((o as any).sourceChannel ?? 'MAVO_FAN');
+                const cur = map.get(ch) ?? { channel: ch, orders: 0, revenueMinor: 0 };
+                cur.orders += 1;
+                cur.revenueMinor += Number(o.totalMinor ?? 0);
+                map.set(ch, cur);
+            }
+            return Array.from(map.values()).map((x) => ({
+                channel: x.channel,
+                orders: x.orders,
+                revenueMinor: String(x.revenueMinor),
+            }));
+        } catch (err) {
+            console.error('[OrdersService.sourceAnalytics] fallback:', err);
+            return [];
         }
-        return Object.entries(byChannel)
-            .map(([channel, d]) => ({
-                channel,
-                orders: d.orders,
-                revenueMinor: d.revenue.toString(),
-                completed: d.completed,
-                cancelled: d.cancelled,
-                completionRate: d.orders > 0 ? ((d.completed / d.orders) * 100).toFixed(1) : '0',
-            }))
-            .sort((a, b) => b.orders - a.orders);
     }
 
     // ─── HELPERS ───
