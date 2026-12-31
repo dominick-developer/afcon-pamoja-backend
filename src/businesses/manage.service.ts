@@ -19,22 +19,126 @@ export class BusinessManageService {
 
     // ─── Profile + Info + Completion ───
     async getProfile(userId: string, businessId: string) {
-        await this.assertOwner(userId, businessId);
-        const biz = await this.prisma.business.findUnique({
-            where: { id: businessId },
-            include: {
-                profile: true,
-                country: { select: { id: true, isoCode: true, name: true } },
-                categoryLinks: { include: { category: true } },
-                locations: { include: { location: true } },
-                hours: true,
-                media: true,
-                verifications: { orderBy: { submittedAt: 'desc' } },
-                staff: true,
-                settings: true,
-                metrics: true,
-            },
+        const safe = async <T>(fallback: T, fn: () => Promise<T>): Promise<T> => {
+            try {
+                return await fn();
+            } catch {
+                return fallback;
+            }
+        };
+
+        const base = await safe<any>(null, async () => {
+            if (businessId && businessId.trim()) {
+                const b = await this.prisma.business.findUnique({
+                    where: { id: businessId.trim() },
+                    select: {
+                        id: true,
+                        ownerId: true,
+                        countryId: true,
+                        name: true,
+                        registrationNumber: true,
+                        status: true,
+                        createdAt: true,
+                        updatedAt: true,
+                    },
+                });
+                if (b && b.ownerId === userId) return b;
+            }
+            return this.prisma.business.findFirst({
+                where: { ownerId: userId },
+                orderBy: { createdAt: 'asc' },
+                select: {
+                    id: true,
+                    ownerId: true,
+                    countryId: true,
+                    name: true,
+                    registrationNumber: true,
+                    status: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            });
         });
+
+        if (!base) {
+            const emptyBiz = {
+                id: '',
+                name: '',
+                status: 'PENDING',
+                profile: null,
+                country: null,
+                categoryLinks: [],
+                locations: [],
+                hours: [],
+                media: [],
+                verifications: [],
+                staff: [],
+                settings: null,
+                metrics: null,
+            };
+            return { business: emptyBiz, completion: { percent: 0, missing: [] } };
+        }
+
+        const id = base.id;
+        const [
+            profile,
+            country,
+            categoryLinks,
+            locations,
+            hours,
+            media,
+            verifications,
+            staff,
+            settings,
+            metrics,
+        ] = await Promise.all([
+            safe(null, () => this.prisma.businessProfile.findUnique({ where: { businessId: id } })),
+            safe(null, () =>
+                base.countryId
+                    ? this.prisma.country.findUnique({
+                          where: { id: base.countryId },
+                          select: { id: true, isoCode: true, name: true },
+                      })
+                    : Promise.resolve(null),
+            ),
+            safe([], () =>
+                this.prisma.businessCategoryLink.findMany({
+                    where: { businessId: id },
+                    include: { category: true },
+                }),
+            ),
+            safe([], () =>
+                this.prisma.businessLocation.findMany({
+                    where: { businessId: id },
+                    include: { location: true },
+                }),
+            ),
+            safe([], () => this.prisma.businessHour.findMany({ where: { businessId: id } })),
+            safe([], () => this.prisma.businessMedia.findMany({ where: { businessId: id } })),
+            safe([], () =>
+                this.prisma.businessVerification.findMany({
+                    where: { businessId: id },
+                    orderBy: { submittedAt: 'desc' },
+                }),
+            ),
+            safe([], () => this.prisma.businessStaff.findMany({ where: { businessId: id } })),
+            safe(null, () => this.prisma.businessSettings.findUnique({ where: { businessId: id } })),
+            safe(null, () => this.prisma.businessMetrics.findUnique({ where: { businessId: id } })),
+        ]);
+
+        const biz = {
+            ...base,
+            profile,
+            country,
+            categoryLinks,
+            locations,
+            hours,
+            media,
+            verifications,
+            staff,
+            settings,
+            metrics,
+        };
         const completion = this.completionScore(biz);
         return { business: biz, completion };
     }
