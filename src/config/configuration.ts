@@ -6,6 +6,7 @@ export default () => ({
     name: process.env.APP_NAME ?? 'MAVO AFRICA',
   },
   payments: {
+    planPricesJson: process.env.SUBSCRIPTION_PLAN_PRICES_JSON,
     mockEnabled: process.env.PAYMENTS_MOCK_ENABLED === undefined
       ? process.env.NODE_ENV !== 'production'
       : process.env.PAYMENTS_MOCK_ENABLED === 'true',
