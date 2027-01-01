@@ -63,14 +63,13 @@ export class SubscriptionsService {
     // Free plan: activate immediately
     if (Number(plan.price) === 0) {
       const now = new Date();
-      const endAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
       const sub = await this.prisma.$transaction(async (tx) => {
         await tx.businessSubscription.updateMany({
           where: { businessId, status: { in: ['ACTIVE', 'PENDING'] } },
           data: { status: 'CANCELLED', endAt: now },
         });
         return tx.businessSubscription.create({
-          data: { businessId, planId, status: 'ACTIVE', startAt: now, endAt },
+          data: { businessId, planId, status: 'ACTIVE', startAt: now, endAt: null },
         });
       });
       return { activated: true, subscriptionId: sub.id, requiresPayment: false, decimalPlaces: businessCountry.currency.decimalPlaces };
