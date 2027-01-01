@@ -15,7 +15,7 @@ export class SubscriptionsService {
    * List plans for a country's currency (Section 34: country-specific pricing).
    */
   async listPlansForCountry(isoCode: string) {
-    const country = await this.prisma.country.findUnique({ where: { isoCode } });
+    const country = await this.prisma.country.findUnique({ where: { isoCode }, include: { currency: true } });
     if (!country) throw new NotFoundException('Country not found');
 
     const plans = await this.prisma.subscriptionPlan.findMany({
@@ -26,7 +26,7 @@ export class SubscriptionsService {
     return plans.map((p) => ({
       id: p.id,
       name: p.name,
-      priceMinor: String(BigInt(Math.round(Number(p.price) * 100))),
+      priceMinor: String(BigInt(Math.round(Number(p.price) * (10 ** country.currency.decimalPlaces)))),
       price: p.price.toString(),
       currency: p.currencyCode,
       billingPeriod: p.billingPeriod,
@@ -51,8 +51,12 @@ export class SubscriptionsService {
     const plan = await this.prisma.subscriptionPlan.findUnique({ where: { id: planId } });
     if (!plan) throw new NotFoundException('Plan not found');
     if (!plan.isActive) throw new BadRequestException('Plan is inactive');
-    if (business.countryId !== (await this.prisma.country.findFirst({ where: { currencyCode: plan.currencyCode } }))?.id) {
-      // currency mismatch — enforce country currency
+    const businessCountry = await this.prisma.country.findUnique({
+      where: { id: business.countryId },
+      include: { currency: true },
+    });
+    if (!businessCountry || businessCountry.currencyCode !== plan.currencyCode) {
+      throw new BadRequestException('This plan is not priced in the business country currency');
     }
 
     // Free plan: activate immediately
@@ -72,7 +76,7 @@ export class SubscriptionsService {
     }
 
     // Paid plan: create pending invoice + transaction
-    const amountMinor = BigInt(Math.round(Number(plan.price) * 100));
+    const amountMinor = BigInt(Math.round(Number(plan.price) * (10 ** businessCountry.currency.decimalPlaces)));
     const currencyCode = plan.currencyCode;
 
     const result = await this.prisma.$transaction(async (tx) => {
