@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Injectable, Logger, NotFoundException,
+  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { MockPaymentProvider } from './providers/mock.provider';
@@ -24,6 +24,9 @@ export class PaymentsService {
   ) {}
 
   async initializePayment(input: InitInput) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ServiceUnavailableException('A production payment provider is not configured');
+    }
     const idempotencyKey = `init:${input.referenceId}`;
 
     // Idempotency: if a PENDING/SUCCESS tx already exists for this reference, return it
@@ -76,9 +79,10 @@ export class PaymentsService {
    * In production, the provider calls the webhook below instead.
    * Both paths converge on `processSuccessfulPayment`, which is idempotent.
    */
-  async simulateMockPaymentSuccess(paymentId: string) {
+  async simulateMockPaymentSuccess(paymentId: string, userId: string) {
     const tx = await this.prisma.paymentTransaction.findUnique({ where: { id: paymentId } });
     if (!tx) throw new NotFoundException('Transaction not found');
+    if (tx.userId !== userId) throw new ForbiddenException('You cannot complete another user\'s payment');
     if (tx.status === 'PAID') {
       return { alreadyProcessed: true, transactionId: tx.id };
     }
