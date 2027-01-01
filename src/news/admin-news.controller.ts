@@ -19,19 +19,19 @@ export class PartnerNewsController {
     constructor(private readonly news: NewsService) { }
 
     @Post()
-    @Roles('media_partner_editor', 'country_admin', 'super_admin')
+    @Roles('admin', 'media_partner_editor', 'country_admin', 'super_admin')
     submit(@CurrentUser() u: AuthUser, @Body() dto: SubmitArticleDto) {
         return this.news.partnerSubmit(u.id, dto);
     }
 
     @Get()
-    @Roles('media_partner_editor', 'country_admin', 'super_admin')
+    @Roles('admin', 'media_partner_editor', 'country_admin', 'super_admin')
     listOwn(@CurrentUser() u: AuthUser) {
         return this.news.partnerListOwn(u.id);
     }
 
     @Get(':id')
-    @Roles('media_partner_editor', 'country_admin', 'super_admin')
+    @Roles('admin', 'media_partner_editor', 'country_admin', 'super_admin')
     getOwn(@CurrentUser() u: AuthUser, @Param('id') id: string) {
         return this.news.partnerGetOwn(u.id, id);
     }
@@ -42,7 +42,7 @@ export class PartnerNewsController {
 @ApiTags('Admin — News')
 @ApiBearerAuth()
 @Controller('admin/news')
-@Roles('football_editor', 'country_admin', 'super_admin')
+@Roles('admin', 'football_editor', 'country_admin', 'super_admin')
 export class AdminNewsController {
     constructor(private readonly news: NewsService) { }
 
@@ -91,7 +91,7 @@ export class AdminNewsController {
 @ApiTags('Admin — Media Partners')
 @ApiBearerAuth()
 @Controller('admin/partners')
-@Roles('country_admin', 'super_admin')
+@Roles('admin', 'country_admin', 'super_admin')
 export class AdminPartnersController {
     constructor(private readonly news: NewsService) { }
 
