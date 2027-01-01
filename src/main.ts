@@ -29,17 +29,12 @@ async function bootstrap() {
       } catch {
         return callback(new Error('Invalid request origin'));
       }
-      const trustedHostedOrigin =
-        parsed.protocol === 'https:' &&
-        (parsed.hostname.endsWith('.web.app') ||
-          parsed.hostname.endsWith('.firebaseapp.com'));
       const localDevelopmentOrigin =
         !isProduction &&
         parsed.protocol === 'http:' &&
         (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
       if (
         configuredOrigins.includes(origin) ||
-        trustedHostedOrigin ||
         localDevelopmentOrigin
       ) {
         return callback(null, true);
