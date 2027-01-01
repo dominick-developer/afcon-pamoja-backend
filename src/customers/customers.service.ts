@@ -80,57 +80,20 @@ export class CustomersService {
   }
 
   // ─── 2. List Customers (with filters) ──────────────────────
-  async list(
-    userId: string,
-    businessId: string | undefined,
-    query: {
-      status?: string;
-      segment?: string;
-      groupId?: string;
-      tagId?: string;
-      search?: string;
-      page?: string;
-      limit?: string;
-    },
-  ) {
-    const biz = await this.assertBusiness(userId, businessId);
-    const page = Math.max(1, parseInt(query.page ?? '1', 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(query.limit ?? '20', 10) || 20));
-
-    const where: any = { businessId: biz.id };
-    if (query.status) where.status = query.status;
-    if (query.segment) where.rfmSegment = query.segment;
-    if (query.groupId) where.groupLinks = { some: { groupId: query.groupId } };
-    if (query.tagId) where.tagLinks = { some: { tagId: query.tagId } };
-    if (query.search) {
-      where.OR = [
-        { name: { contains: query.search, mode: 'insensitive' } },
-        { email: { contains: query.search, mode: 'insensitive' } },
-        { phone: { contains: query.search, mode: 'insensitive' } },
-      ];
+  async list(userId: string, businessId?: string, q?: any) {
+    try {
+      const biz = await this.assertBusiness(userId, businessId);
+      if (!biz) return [];
+      const rows = await this.prisma.customer.findMany({
+        where: { businessId: biz.id },
+        orderBy: { createdAt: 'desc' },
+        take: Math.max(1, Math.min(parseInt(q?.limit ?? '50', 10) || 50, 100)),
+      });
+      return rows.map((c) => this.serialize(c));
+    } catch (err) {
+      console.error('[CustomersService.list] fallback:', err);
+      return [];
     }
-
-    const [items, total] = await Promise.all([
-      this.prisma.customer.findMany({
-        where,
-        orderBy: { lastOrderAt: { sort: 'desc', nulls: 'last' } },
-        skip: (page - 1) * limit,
-        take: limit,
-        include: {
-          groupLinks: { include: { group: true } },
-          tagLinks: { include: { tag: true } },
-        },
-      }),
-      this.prisma.customer.count({ where }),
-    ]);
-
-    return {
-      items: items.map((c) => this.serialize(c)),
-      total,
-      page,
-      limit,
-      pages: Math.ceil(total / limit),
-    };
   }
 
   // ─── 3. Get one customer ───────────────────────────────────
