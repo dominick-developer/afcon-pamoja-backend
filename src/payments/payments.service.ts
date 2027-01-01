@@ -122,11 +122,16 @@ export class PaymentsService {
         return;
       }
 
-      // Mark payment
-      await tx.paymentTransaction.update({
-        where: { id: payment.id },
+      // Atomically claim the payment transition so concurrent webhook events
+      // cannot both execute the downstream invoice/subscription side effects.
+      const paymentClaim = await tx.paymentTransaction.updateMany({
+        where: { id: payment.id, status: { not: 'PAID' } },
         data: { status: 'PAID', paidAt },
       });
+      if (paymentClaim.count === 0) {
+        this.logger.log(`Payment ${payment.id} was processed concurrently — idempotent skip`);
+        return;
+      }
 
       // If subscription invoice → activate
       if (payment.purpose === 'SUBSCRIPTION') {
@@ -140,10 +145,14 @@ export class PaymentsService {
           return;
         }
 
-        await tx.subscriptionInvoice.update({
-          where: { id: invoice.id },
+        const invoiceClaim = await tx.subscriptionInvoice.updateMany({
+          where: { id: invoice.id, status: { not: 'PAID' } },
           data: { status: 'PAID', paidAt },
         });
+        if (invoiceClaim.count === 0) {
+          this.logger.log(`Invoice ${invoice.id} was processed concurrently — idempotent skip`);
+          return;
+        }
 
         const now = new Date();
         const endAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
