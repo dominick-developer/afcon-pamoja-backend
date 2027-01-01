@@ -16,6 +16,7 @@ const EnvSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
+  PAYMENTS_MOCK_ENABLED: z.enum(['true', 'false']).optional(),
   SWAGGER_ENABLED: z.string().default('true'),
 });
 
