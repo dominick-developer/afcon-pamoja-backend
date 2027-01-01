@@ -37,7 +37,7 @@ export class CountryScopeGuard implements CanActivate {
       where: { userId: user.id },
       include: { countryScopes: true },
     });
-    if (!adminUser) throw new ForbiddenException('Not an admin');
+    if (!adminUser || adminUser.adminStatus !== 'active') throw new ForbiddenException('Admin account is inactive or not provisioned');
     const allowedCountryIds = adminUser.countryScopes.map((c) => c.countryId);
     if (allowedCountryIds.length === 0) {
       throw new ForbiddenException('No country access assigned');
