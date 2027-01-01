@@ -17,6 +17,7 @@ const EnvSchema = z.object({
 
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
   PAYMENTS_MOCK_ENABLED: z.enum(['true', 'false']).optional(),
+  SUBSCRIPTION_PLAN_PRICES_JSON: z.string().optional(),
   SWAGGER_ENABLED: z.string().default('true'),
 });
 
