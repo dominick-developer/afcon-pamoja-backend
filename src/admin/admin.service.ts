@@ -2,6 +2,14 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 
+function normalizePagination(pageValue: number | undefined, limitValue: number | undefined, defaultLimit: number, maxLimit: number) {
+  const page = Number.isFinite(pageValue) ? Math.max(1, Math.floor(pageValue!)) : 1;
+  const limit = Number.isFinite(limitValue)
+    ? Math.min(maxLimit, Math.max(1, Math.floor(limitValue!)))
+    : defaultLimit;
+  return { page, limit };
+}
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -15,7 +23,8 @@ export class AdminService {
   // We return per-currency totals, not a single grand total.
   // ============================================================
   async getDashboard(countryIds?: string[]) {
-    const scoped = Array.isArray(countryIds) && countryIds.length > 0;
+    // `undefined` means global administrator; an empty array means no access.
+    const scoped = countryIds !== undefined;
     const businessScope: any = scoped ? { countryId: { in: countryIds } } : {};
     const userScope: any = scoped ? { profile: { countryId: { in: countryIds } } } : {};
     const productScope: any = scoped ? { business: businessScope } : {};
@@ -86,10 +95,9 @@ export class AdminService {
   // USER MANAGEMENT
   // ============================================================
   async listUsers(params: { page?: number; limit?: number; search?: string; status?: string; countryIds?: string[] }) {
-    const page = params.page ?? 1;
-    const limit = Math.min(params.limit ?? 20, 100);
+    const { page, limit } = normalizePagination(params.page, params.limit, 20, 100);
     const where: any = { deletedAt: null };
-    if (params.countryIds?.length) where.profile = { countryId: { in: params.countryIds } };
+    if (params.countryIds !== undefined) where.profile = { countryId: { in: params.countryIds } };
     if (params.status) where.status = params.status;
     if (params.search) {
       where.OR = [
@@ -126,7 +134,7 @@ export class AdminService {
   async updateUserStatus(actorId: string, userId: string, status: string, reason?: string, ip?: string, countryIds?: string[]) {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
     if (!user) throw new NotFoundException('User not found');
-    if (countryIds?.length && (!user.profile?.countryId || !countryIds.includes(user.profile.countryId))) {
+    if (countryIds !== undefined && (!user.profile?.countryId || !countryIds.includes(user.profile.countryId))) {
       throw new ForbiddenException('User belongs to a country outside your assigned scope');
     }
 
@@ -154,7 +162,7 @@ export class AdminService {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 20, 100);
     const where: any = {};
-    if (params.countryIds?.length) where.countryId = { in: params.countryIds };
+    if (params.countryIds !== undefined) where.countryId = { in: params.countryIds };
     if (params.status) where.status = params.status;
 
     const [items, total] = await this.prisma.$transaction([
@@ -175,7 +183,7 @@ export class AdminService {
   async verifyBusiness(actorId: string, businessId: string, status: 'VERIFIED' | 'REJECTED', notes?: string, countryIds?: string[]) {
     const business = await this.prisma.business.findUnique({ where: { id: businessId } });
     if (!business) throw new NotFoundException('Business not found');
-    if (countryIds?.length && !countryIds.includes(business.countryId)) {
+    if (countryIds !== undefined && !countryIds.includes(business.countryId)) {
       throw new ForbiddenException('Business belongs to a country outside your assigned scope');
     }
 
@@ -199,8 +207,7 @@ export class AdminService {
   // AUDIT LOGS
   // ============================================================
   async listAuditLogs(params: { page?: number; limit?: number; actorId?: string; action?: string }) {
-    const page = params.page ?? 1;
-    const limit = Math.min(params.limit ?? 50, 200);
+    const { page, limit } = normalizePagination(params.page, params.limit, 50, 200);
     const where: any = {};
     if (params.actorId) where.actorId = params.actorId;
     if (params.action) where.action = params.action;
