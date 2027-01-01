@@ -10,6 +10,7 @@ import { seedTourism } from '../../prisma/seed-tourism';
 import { seedBusinesses } from '../../prisma/seed-businesses';
 import { seedProductsOrders } from '../../prisma/seed-products-orders';
 import { seedCommunity } from '../../prisma/seed-community';
+import { seedSubscriptionPlans } from '../../prisma/seed-subscription-plans';
 
 @ApiTags('Admin')
 @Controller('admin/seed')
