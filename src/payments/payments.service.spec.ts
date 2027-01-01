@@ -32,6 +32,35 @@ describe('PaymentsService mock-payment safeguards', () => {
     expect(provider.initializePayment).not.toHaveBeenCalled();
   });
 
+  it('skips downstream work when another webhook already claimed the payment', async () => {
+    const paymentTransaction = {
+      findUnique: jest.fn().mockResolvedValue({
+        id: 'payment-1',
+        purpose: 'OTHER',
+        status: 'PENDING',
+      }),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
+    const subscriptionInvoice = {
+      findUnique: jest.fn(),
+    };
+    const tx = { paymentTransaction, subscriptionInvoice };
+    const prisma = {
+      $transaction: jest.fn((callback: (client: typeof tx) => Promise<void>) =>
+        callback(tx),
+      ),
+    } as unknown as PrismaService;
+    const service = new PaymentsService(prisma, {} as MockPaymentProvider);
+
+    await service.processSuccessfulPayment('payment-1', new Date());
+
+    expect(paymentTransaction.updateMany).toHaveBeenCalledWith({
+      where: { id: 'payment-1', status: { not: 'PAID' } },
+      data: expect.objectContaining({ status: 'PAID' }),
+    });
+    expect(subscriptionInvoice.findUnique).not.toHaveBeenCalled();
+  });
+
   it('prevents one user from completing another user payment', async () => {
     const transaction = {
       id: 'payment-1',
