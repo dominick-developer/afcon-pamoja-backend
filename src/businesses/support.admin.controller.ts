@@ -1,11 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { SupportService } from './support.service';
 
 @ApiTags('Support Admin')
 @ApiBearerAuth()
 @Controller('admin/support')
+@Roles('country_admin', 'super_admin')
 export class SupportAdminController {
     constructor(private readonly svc: SupportService) { }
 
