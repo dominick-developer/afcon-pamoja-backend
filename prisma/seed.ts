@@ -6,6 +6,7 @@ import { seedTourism } from './seed-tourism';
 import { seedBusinesses } from './seed-businesses';
 import { seedProductsOrders } from './seed-products-orders';
 import { seedCommunity } from './seed-community';
+import { seedSubscriptionPlans } from './seed-subscription-plans';
 
 const prisma = new PrismaClient();
 
@@ -17,6 +18,7 @@ const SEED_STEPS = [
   { name: '5. Businesses', fn: seedBusinesses },
   { name: '6. Products + Orders', fn: seedProductsOrders },
   { name: '7. Community', fn: seedCommunity },
+  { name: '8. Subscription plans', fn: seedSubscriptionPlans },
 ];
 
 async function main() {

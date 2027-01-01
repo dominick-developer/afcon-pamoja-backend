@@ -8,50 +8,44 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
 
-  // Ruhusu OPTIONS preflight kwanza kabisa — kabla ya helmet, CORS, guards
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.method === 'OPTIONS') {
-      res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
-      res.header(
-        'Access-Control-Allow-Methods',
-        'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-      );
-      res.header('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-      res.header('Access-Control-Allow-Credentials', 'true');
-      res.sendStatus(200);
-      return;
-    }
-    next();
-  });
-
   app.use(helmet());
-  const rawOrigins = process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(',')
-        .map((o) => o.trim())
-        .filter(Boolean)
-    : [];
+
+  const configuredOrigins = (config.get<string>('cors.origins') ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const isProduction = config.get<string>('app.env') === 'production';
 
   app.enableCors({
     origin: (origin, callback) => {
-      if (
-        !origin ||
-        rawOrigins.includes(origin) ||
-        origin.endsWith('.web.app') ||
-        origin.endsWith('.firebaseapp.com') ||
-        origin.startsWith('http://localhost:')
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      // Requests without Origin are non-browser clients (health checks, server-to-server).
+      if (!origin) return callback(null, true);
+      let parsed: URL;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        return callback(new Error('Invalid request origin'));
       }
+      const localDevelopmentOrigin =
+        !isProduction &&
+        parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+      if (
+        configuredOrigins.includes(origin) ||
+        localDevelopmentOrigin
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by CORS'));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Webhook-Signature'],
   });
+
   app.setGlobalPrefix(config.get<string>('app.prefix') ?? 'api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
@@ -59,7 +53,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || 3100;
   await app.listen(port, '0.0.0.0');
-  console.log(`ðŸš€ MAVO AFRICA API: http://localhost:${port}`);
+  console.log(`MAVO AFRICA API listening on port ${port}`);
 }
 
 bootstrap().catch((err) => {

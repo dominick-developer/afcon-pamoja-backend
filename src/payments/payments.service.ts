@@ -1,8 +1,13 @@
 import {
-  BadRequestException, Injectable, Logger, NotFoundException,
+  BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { MockPaymentProvider } from './providers/mock.provider';
+
+function mockPaymentsEnabled(): boolean {
+  const configured = process.env.PAYMENTS_MOCK_ENABLED;
+  return configured === undefined ? process.env.NODE_ENV !== 'production' : configured === 'true';
+}
 
 interface InitInput {
   userId?: string;
@@ -24,6 +29,9 @@ export class PaymentsService {
   ) {}
 
   async initializePayment(input: InitInput) {
+    if (!mockPaymentsEnabled()) {
+      throw new ServiceUnavailableException('Mock payments are disabled; configure a payment provider or explicitly enable PAYMENTS_MOCK_ENABLED');
+    }
     const idempotencyKey = `init:${input.referenceId}`;
 
     // Idempotency: if a PENDING/SUCCESS tx already exists for this reference, return it
@@ -76,9 +84,11 @@ export class PaymentsService {
    * In production, the provider calls the webhook below instead.
    * Both paths converge on `processSuccessfulPayment`, which is idempotent.
    */
-  async simulateMockPaymentSuccess(paymentId: string) {
+  async simulateMockPaymentSuccess(paymentId: string, userId: string) {
+    if (!mockPaymentsEnabled()) throw new ServiceUnavailableException('Mock payments are disabled');
     const tx = await this.prisma.paymentTransaction.findUnique({ where: { id: paymentId } });
     if (!tx) throw new NotFoundException('Transaction not found');
+    if (tx.userId !== userId) throw new ForbiddenException('You cannot complete another user\'s payment');
     if (tx.status === 'PAID') {
       return { alreadyProcessed: true, transactionId: tx.id };
     }
@@ -118,11 +128,16 @@ export class PaymentsService {
         return;
       }
 
-      // Mark payment
-      await tx.paymentTransaction.update({
-        where: { id: payment.id },
+      // Atomically claim the payment transition so concurrent webhook events
+      // cannot both execute the downstream invoice/subscription side effects.
+      const paymentClaim = await tx.paymentTransaction.updateMany({
+        where: { id: payment.id, status: { not: 'PAID' } },
         data: { status: 'PAID', paidAt },
       });
+      if (paymentClaim.count === 0) {
+        this.logger.log(`Payment ${payment.id} was processed concurrently — idempotent skip`);
+        return;
+      }
 
       // If subscription invoice → activate
       if (payment.purpose === 'SUBSCRIPTION') {
@@ -136,10 +151,14 @@ export class PaymentsService {
           return;
         }
 
-        await tx.subscriptionInvoice.update({
-          where: { id: invoice.id },
+        const invoiceClaim = await tx.subscriptionInvoice.updateMany({
+          where: { id: invoice.id, status: { not: 'PAID' } },
           data: { status: 'PAID', paidAt },
         });
+        if (invoiceClaim.count === 0) {
+          this.logger.log(`Invoice ${invoice.id} was processed concurrently — idempotent skip`);
+          return;
+        }
 
         const now = new Date();
         const endAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
@@ -168,6 +187,7 @@ export class PaymentsService {
    *  - Reconcile against provider
    */
   async handleWebhook(provider: string, eventId: string, eventType: string, rawBody: string, signature: string, payload: any) {
+    if (provider === 'mock' && !mockPaymentsEnabled()) throw new ServiceUnavailableException('Mock payments are disabled');
     // 1. Verify signature
     if (provider !== 'mock') {
       throw new BadRequestException('Unknown provider');

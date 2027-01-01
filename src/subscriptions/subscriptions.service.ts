@@ -15,7 +15,7 @@ export class SubscriptionsService {
    * List plans for a country's currency (Section 34: country-specific pricing).
    */
   async listPlansForCountry(isoCode: string) {
-    const country = await this.prisma.country.findUnique({ where: { isoCode } });
+    const country = await this.prisma.country.findUnique({ where: { isoCode }, include: { currency: true } });
     if (!country) throw new NotFoundException('Country not found');
 
     const plans = await this.prisma.subscriptionPlan.findMany({
@@ -26,9 +26,10 @@ export class SubscriptionsService {
     return plans.map((p) => ({
       id: p.id,
       name: p.name,
-      priceMinor: String(BigInt(Math.round(Number(p.price) * 100))),
+      priceMinor: String(BigInt(Math.round(Number(p.price) * (10 ** country.currency.decimalPlaces)))),
       price: p.price.toString(),
       currency: p.currencyCode,
+      decimalPlaces: country.currency.decimalPlaces,
       billingPeriod: p.billingPeriod,
       features: p.features,
     }));
@@ -51,28 +52,31 @@ export class SubscriptionsService {
     const plan = await this.prisma.subscriptionPlan.findUnique({ where: { id: planId } });
     if (!plan) throw new NotFoundException('Plan not found');
     if (!plan.isActive) throw new BadRequestException('Plan is inactive');
-    if (business.countryId !== (await this.prisma.country.findFirst({ where: { currencyCode: plan.currencyCode } }))?.id) {
-      // currency mismatch — enforce country currency
+    const businessCountry = await this.prisma.country.findUnique({
+      where: { id: business.countryId },
+      include: { currency: true },
+    });
+    if (!businessCountry || businessCountry.currencyCode !== plan.currencyCode) {
+      throw new BadRequestException('This plan is not priced in the business country currency');
     }
 
     // Free plan: activate immediately
     if (Number(plan.price) === 0) {
       const now = new Date();
-      const endAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
       const sub = await this.prisma.$transaction(async (tx) => {
         await tx.businessSubscription.updateMany({
           where: { businessId, status: { in: ['ACTIVE', 'PENDING'] } },
           data: { status: 'CANCELLED', endAt: now },
         });
         return tx.businessSubscription.create({
-          data: { businessId, planId, status: 'ACTIVE', startAt: now, endAt },
+          data: { businessId, planId, status: 'ACTIVE', startAt: now, endAt: null },
         });
       });
-      return { activated: true, subscriptionId: sub.id, requiresPayment: false };
+      return { activated: true, subscriptionId: sub.id, requiresPayment: false, decimalPlaces: businessCountry.currency.decimalPlaces };
     }
 
     // Paid plan: create pending invoice + transaction
-    const amountMinor = BigInt(Math.round(Number(plan.price) * 100));
+    const amountMinor = BigInt(Math.round(Number(plan.price) * (10 ** businessCountry.currency.decimalPlaces)));
     const currencyCode = plan.currencyCode;
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -119,6 +123,7 @@ export class SubscriptionsService {
       checkoutUrl: payment.checkoutUrl,
       amountMinor: result.amountMinor.toString(),
       currency: currencyCode,
+      decimalPlaces: businessCountry.currency.decimalPlaces,
     };
   }
 
@@ -163,7 +168,10 @@ export class SubscriptionsService {
   }
 
   async listInvoices(userId: string, businessId: string) {
-    const business = await this.prisma.business.findUnique({ where: { id: businessId } });
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      include: { country: { include: { currency: true } } },
+    });
     if (!business) throw new NotFoundException();
     if (business.ownerId !== userId) throw new ForbiddenException();
 
@@ -177,6 +185,7 @@ export class SubscriptionsService {
       id: i.id,
       amountMinor: i.amountMinor.toString(),
       currency: i.currencyCode,
+      decimalPlaces: business.country.currency.decimalPlaces,
       status: i.status,
       paidAt: i.paidAt,
       createdAt: i.createdAt,

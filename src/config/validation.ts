@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.string().default('3000'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3100),
   API_PREFIX: z.string().default('api/v1'),
 
   DATABASE_URL: z.string().url(),
@@ -16,6 +16,8 @@ const EnvSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
   CORS_ORIGINS: z.string().default('http://localhost:3001'),
+  PAYMENTS_MOCK_ENABLED: z.enum(['true', 'false']).optional(),
+  SUBSCRIPTION_PLAN_PRICES_JSON: z.string().optional(),
   SWAGGER_ENABLED: z.string().default('true'),
 });
 

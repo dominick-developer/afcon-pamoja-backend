@@ -7,7 +7,7 @@ import { AdminAnalyticsService } from './admin-analytics.service';
 @ApiTags('Admin — Analytics')
 @ApiBearerAuth()
 @Controller('admin/analytics')
-@Roles('super_admin', 'country_admin', 'football_editor', 'data_verifier', 'data_operator')
+@Roles('admin', 'super_admin')
 export class AdminAnalyticsController {
     constructor(private readonly service: AdminAnalyticsService) { }
 

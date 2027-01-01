@@ -8,7 +8,7 @@ import { RejectApplicationDto } from './dto/team-rep.dto';
 @ApiTags('Admin — Team Representatives')
 @ApiBearerAuth()
 @Controller('admin/team-representatives')
-@Roles('football_editor', 'country_admin', 'super_admin')
+@Roles('admin', 'football_editor', 'super_admin')
 export class AdminTeamRepController {
     constructor(private readonly service: TeamRepService) { }
 
@@ -40,7 +40,7 @@ export class AdminTeamRepController {
 @ApiTags('Admin — Team Announcements')
 @ApiBearerAuth()
 @Controller('admin/team-announcements')
-@Roles('football_editor', 'country_admin', 'super_admin')
+@Roles('admin', 'football_editor', 'super_admin')
 export class AdminTeamAnnouncementsController {
     constructor(private readonly service: TeamRepService) { }
 

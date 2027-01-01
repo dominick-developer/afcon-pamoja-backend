@@ -8,12 +8,9 @@ import { PrismaService } from '../../database/prisma.service';
  * Per Section 32: Country admins can only access data within
  * their assigned countries. Super admins have global access.
  *
- * Usage: attach to endpoints that operate on country-scoped data.
- * Reads target country from:
- *   - req.params.countryId
- *   - req.query.countryId
- *   - req.body.countryId
- *   - or from the resource (via resourceType + resourceId lookup)
+ * Attach only to endpoints whose services apply req.allowedCountryIds to every
+ * list, aggregate, read and mutation query. Explicit country IDs in route/query/body
+ * are also checked here. Resource ownership must still be checked in the service.
  */
 @Injectable()
 export class CountryScopeGuard implements CanActivate {
@@ -37,7 +34,7 @@ export class CountryScopeGuard implements CanActivate {
       where: { userId: user.id },
       include: { countryScopes: true },
     });
-    if (!adminUser) throw new ForbiddenException('Not an admin');
+    if (!adminUser || adminUser.adminStatus !== 'active') throw new ForbiddenException('Admin account is inactive or not provisioned');
     const allowedCountryIds = adminUser.countryScopes.map((c) => c.countryId);
     if (allowedCountryIds.length === 0) {
       throw new ForbiddenException('No country access assigned');
