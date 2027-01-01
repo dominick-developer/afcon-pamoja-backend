@@ -1,8 +1,9 @@
 import {
-  BadRequestException, Body, Controller, Get, Headers, Param, Post, Req,
+  BadRequestException, Body, Controller, Get, Headers, Param, Post, Req, ForbiddenException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
+import { ConfigService } from '@nestjs/config';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorator';
 import { PaymentsService } from './payments.service';
@@ -10,7 +11,10 @@ import { PaymentsService } from './payments.service';
 @ApiTags('Payments')
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly svc: PaymentsService) {}
+  constructor(
+    private readonly svc: PaymentsService,
+    private readonly config: ConfigService,
+  ) {}
 
   @ApiBearerAuth() @Get(':id')
   get(@CurrentUser() u: AuthUser, @Param('id') id: string) {
@@ -20,7 +24,10 @@ export class PaymentsController {
   /** Dev only — simulates provider payment success */
   @ApiBearerAuth() @Post(':id/mock-pay')
   mockPay(@CurrentUser() u: AuthUser, @Param('id') id: string) {
-    return this.svc.simulateMockPaymentSuccess(id);
+    if (this.config.get<string>('app.env') === 'production') {
+      throw new ForbiddenException('Mock payments are disabled in production');
+    }
+    return this.svc.simulateMockPaymentSuccess(id, u.id);
   }
 
   /**
@@ -36,7 +43,9 @@ export class PaymentsController {
     @Req() req: Request,
   ) {
     if (!signature) throw new BadRequestException('Missing signature');
-    const rawBody = JSON.stringify(payload); // mock: use JSON string
+    const rawBodyBuffer = (req as Request & { rawBody?: Buffer }).rawBody;
+    if (!rawBodyBuffer) throw new BadRequestException('Raw webhook body unavailable');
+    const rawBody = rawBodyBuffer.toString('utf8');
     const eventId = payload.eventId ?? payload.id;
     const eventType = payload.eventType ?? payload.type ?? 'unknown';
     if (!eventId) throw new BadRequestException('Missing eventId');
