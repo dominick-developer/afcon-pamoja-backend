@@ -29,6 +29,7 @@ export class SubscriptionsService {
       priceMinor: String(BigInt(Math.round(Number(p.price) * (10 ** country.currency.decimalPlaces)))),
       price: p.price.toString(),
       currency: p.currencyCode,
+      decimalPlaces: country.currency.decimalPlaces,
       billingPeriod: p.billingPeriod,
       features: p.features,
     }));
@@ -72,7 +73,7 @@ export class SubscriptionsService {
           data: { businessId, planId, status: 'ACTIVE', startAt: now, endAt },
         });
       });
-      return { activated: true, subscriptionId: sub.id, requiresPayment: false };
+      return { activated: true, subscriptionId: sub.id, requiresPayment: false, decimalPlaces: businessCountry.currency.decimalPlaces };
     }
 
     // Paid plan: create pending invoice + transaction
@@ -123,6 +124,7 @@ export class SubscriptionsService {
       checkoutUrl: payment.checkoutUrl,
       amountMinor: result.amountMinor.toString(),
       currency: currencyCode,
+      decimalPlaces: businessCountry.currency.decimalPlaces,
     };
   }
 
@@ -167,7 +169,10 @@ export class SubscriptionsService {
   }
 
   async listInvoices(userId: string, businessId: string) {
-    const business = await this.prisma.business.findUnique({ where: { id: businessId } });
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      include: { country: { include: { currency: true } } },
+    });
     if (!business) throw new NotFoundException();
     if (business.ownerId !== userId) throw new ForbiddenException();
 
@@ -181,6 +186,7 @@ export class SubscriptionsService {
       id: i.id,
       amountMinor: i.amountMinor.toString(),
       currency: i.currencyCode,
+      decimalPlaces: business.country.currency.decimalPlaces,
       status: i.status,
       paidAt: i.paidAt,
       createdAt: i.createdAt,
