@@ -61,7 +61,12 @@ function getPrices(): Record<string, Partial<Record<PlanKey, number>>> {
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
-    return { ...DEFAULT_PRICES, ...parsed };
+    const merged: Record<string, Partial<Record<PlanKey, number>>> = { ...DEFAULT_PRICES };
+    for (const [currency, values] of Object.entries(parsed)) {
+      if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error();
+      merged[currency] = { ...(merged[currency] ?? {}), ...(values as Partial<Record<PlanKey, number>>) };
+    }
+    return merged;
   } catch {
     throw new Error('SUBSCRIPTION_PLAN_PRICES_JSON must be a JSON object keyed by currency code and plan name');
   }
