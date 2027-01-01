@@ -42,6 +42,12 @@ export class PaymentsController {
     @Body() payload: any,
     @Req() req: Request,
   ) {
+    if (this.config.get<string>('app.env') === 'production' && provider === 'mock') {
+      throw new ForbiddenException('Mock payment webhooks are disabled in production');
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new BadRequestException('Invalid webhook payload');
+    }
     if (!signature) throw new BadRequestException('Missing signature');
     const rawBodyBuffer = (req as Request & { rawBody?: Buffer }).rawBody;
     if (!rawBodyBuffer) throw new BadRequestException('Raw webhook body unavailable');
