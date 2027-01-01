@@ -7,7 +7,7 @@ import { SupportService } from './support.service';
 @ApiTags('Support Admin')
 @ApiBearerAuth()
 @Controller('admin/support')
-@Roles('country_admin', 'super_admin')
+@Roles('admin', 'country_admin', 'super_admin')
 export class SupportAdminController {
     constructor(private readonly svc: SupportService) { }
 
