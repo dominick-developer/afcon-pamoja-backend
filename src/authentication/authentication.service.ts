@@ -208,14 +208,17 @@ export class AuthenticationService {
       where: { id: payload.sub },
       include: { profile: true, userRoles: { include: { role: true } } },
     });
-    if (!user || user.status !== 'ACTIVE') {
+    if (!user || user.deletedAt || user.status !== 'ACTIVE') {
       throw new UnauthorizedException('User not active');
     }
 
-    await this.prisma.userSession.update({
-      where: { id: session.id },
+    const rotation = await this.prisma.userSession.updateMany({
+      where: { id: session.id, revokedAt: null, expiresAt: { gt: new Date() } },
       data: { revokedAt: new Date() },
     });
+    if (rotation.count !== 1) {
+      throw new UnauthorizedException('Refresh token already used');
+    }
 
     return this.buildAuthResponse(user);
   }
