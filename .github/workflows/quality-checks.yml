@@ -20,4 +20,4 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm run build
-      - run: npm test -- --runInBand --passWithNoTests
+      - run: npm test -- --runInBand
