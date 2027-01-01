@@ -4,6 +4,11 @@ import {
 import { PrismaService } from '../database/prisma.service';
 import { MockPaymentProvider } from './providers/mock.provider';
 
+function mockPaymentsEnabled(): boolean {
+  const configured = process.env.PAYMENTS_MOCK_ENABLED;
+  return configured === undefined ? process.env.NODE_ENV !== 'production' : configured === 'true';
+}
+
 interface InitInput {
   userId?: string;
   businessId?: string;
@@ -24,8 +29,8 @@ export class PaymentsService {
   ) {}
 
   async initializePayment(input: InitInput) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new ServiceUnavailableException('A production payment provider is not configured');
+    if (!mockPaymentsEnabled()) {
+      throw new ServiceUnavailableException('Mock payments are disabled; configure a payment provider or explicitly enable PAYMENTS_MOCK_ENABLED');
     }
     const idempotencyKey = `init:${input.referenceId}`;
 
@@ -80,6 +85,7 @@ export class PaymentsService {
    * Both paths converge on `processSuccessfulPayment`, which is idempotent.
    */
   async simulateMockPaymentSuccess(paymentId: string, userId: string) {
+    if (!mockPaymentsEnabled()) throw new ServiceUnavailableException('Mock payments are disabled');
     const tx = await this.prisma.paymentTransaction.findUnique({ where: { id: paymentId } });
     if (!tx) throw new NotFoundException('Transaction not found');
     if (tx.userId !== userId) throw new ForbiddenException('You cannot complete another user\'s payment');
@@ -181,6 +187,7 @@ export class PaymentsService {
    *  - Reconcile against provider
    */
   async handleWebhook(provider: string, eventId: string, eventType: string, rawBody: string, signature: string, payload: any) {
+    if (provider === 'mock' && !mockPaymentsEnabled()) throw new ServiceUnavailableException('Mock payments are disabled');
     // 1. Verify signature
     if (provider !== 'mock') {
       throw new BadRequestException('Unknown provider');
