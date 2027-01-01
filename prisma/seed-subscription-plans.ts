@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -12,7 +12,7 @@ const DEFAULT_PRICES: Record<string, Record<PlanKey, number>> = {
   UGX: { Free: 0, Silver: 15000, Gold: 35000, Diamond: 75000 },
 };
 
-const FEATURES: Record<PlanKey, Record<string, unknown>> = {
+const FEATURES: Record<PlanKey, Prisma.InputJsonObject> = {
   Free: {
     description: 'Start selling and manage a basic business profile.',
     limits: { branches: 1, products: 5, staff: 1, monthlyPromotions: 0, photosPerProduct: 3 },
