@@ -13,7 +13,7 @@ import {
 @ApiBearerAuth()
 @ApiTags('Admin')
 @Controller('admin')
-@Roles('country_admin', 'super_admin')
+@Roles('admin', 'country_admin', 'super_admin')
 export class AdminController {
   constructor(
     private readonly svc: AdminService,
