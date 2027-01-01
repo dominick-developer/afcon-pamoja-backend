@@ -1,7 +1,7 @@
 export default () => ({
   app: {
     env: process.env.NODE_ENV ?? 'development',
-    port: parseInt(process.env.PORT ?? '3000', 10),
+    port: parseInt(process.env.PORT ?? '3100', 10),
     prefix: process.env.API_PREFIX ?? 'api/v1',
     name: process.env.APP_NAME ?? 'MAVO AFRICA',
   },
