@@ -24,8 +24,8 @@ export class PaymentsController {
   /** Dev only — simulates provider payment success */
   @ApiBearerAuth() @Post(':id/mock-pay')
   mockPay(@CurrentUser() u: AuthUser, @Param('id') id: string) {
-    if (this.config.get<string>('app.env') === 'production') {
-      throw new ForbiddenException('Mock payments are disabled in production');
+    if (this.config.get<boolean>('payments.mockEnabled') !== true) {
+      throw new ForbiddenException('Mock payments are disabled by configuration');
     }
     return this.svc.simulateMockPaymentSuccess(id, u.id);
   }
@@ -42,8 +42,8 @@ export class PaymentsController {
     @Body() payload: any,
     @Req() req: Request,
   ) {
-    if (this.config.get<string>('app.env') === 'production' && provider === 'mock') {
-      throw new ForbiddenException('Mock payment webhooks are disabled in production');
+    if (provider === 'mock' && this.config.get<boolean>('payments.mockEnabled') !== true) {
+      throw new ForbiddenException('Mock payment webhooks are disabled by configuration');
     }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new BadRequestException('Invalid webhook payload');
