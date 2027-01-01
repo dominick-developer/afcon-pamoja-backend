@@ -28,14 +28,12 @@ describe('CountryScopeGuard', () => {
       adminStatus: 'active',
       countryScopes: [{ countryId: 'tz-id' }, { countryId: 'ke-id' }],
     });
-    const req: any = { params: {}, query: {}, body: {} };
+    const request: any = { params: {}, query: {}, body: {}, user: { id: 'country-user', roles: ['country_admin'] } };
     const ctx = {
-      switchToHttp: () => ({ getRequest: () => ({ ...req, user: { id: 'country-user', roles: ['country_admin'] } }) }),
+      switchToHttp: () => ({ getRequest: () => request }),
     } as unknown as ExecutionContext;
 
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
-    // The request object supplied by the execution context receives the allowed scope.
-    const request = (ctx.switchToHttp().getRequest() as any);
     expect(request.allowedCountryIds).toEqual(['tz-id', 'ke-id']);
   });
 
