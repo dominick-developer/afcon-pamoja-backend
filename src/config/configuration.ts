@@ -5,6 +5,11 @@ export default () => ({
     prefix: process.env.API_PREFIX ?? 'api/v1',
     name: process.env.APP_NAME ?? 'MAVO AFRICA',
   },
+  payments: {
+    mockEnabled: process.env.PAYMENTS_MOCK_ENABLED === undefined
+      ? process.env.NODE_ENV !== 'production'
+      : process.env.PAYMENTS_MOCK_ENABLED === 'true',
+  },
   cors: {
     origins: process.env.CORS_ORIGINS ?? 'http://localhost:3001',
   },
